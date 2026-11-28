@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "id": "contextual-revision-candidates",
+  "status": "owner_requested_next_step_implementation_review_not_repair_episode_authority",
+  "goal": "Review bounded alternative-to-revision construction, fresh source revalidation and explicit human release of one observation to the pool; no canonical graph writes or old repair budget renewal.",
+  "allowed_paths": [
+    "src/cora/cognition/contextual_revisions.py",
+    "src/cora/cognition/meaningful_topics.py",
+    "src/cora/cognition/staged_topics.py",
+    "src/cora/visualization/topic_review.py",
+    "src/cora/visualization/topic_review.html",
+    "tests/test_contextual_revisions.py",
+    "docs/design/16-contextual-interpretation-review.md",
+    "docs/design/15-topic-candidate-review.md",
+    "docs/implementation/04-real-data-recall-review.md",
+    "docs/00-master-design.md"
+  ],
+  "protected_expectations": [
+    "Existing semantic labels, source data, graph, approval/hit gates and prior episodes",
+    "Original claim, role requirements, citations, no fabricated sources or metadata-only proof",
+    "No matches is not contradiction; incomplete search cannot approve; no hidden failure-to-deferral repair credit"
+  ],
+  "review_scope": [
+    "Read actual target diff against b1e7338, including untracked contextual_revisions.py and tests. Read AGENTS, changed bilingual documentation, supplied current logs and evidence. Scope is this extension, not certification of inherited changes.",
+    "Ensure original proposal/evidence immutable, one bounded non-recursive revision attempt, owner/role/target/time semantics retained, exact source quotations, source changes block release, pending revisions require explicit human action and hit/topic approval gates remain.",
+    "Check transactional pool/revision release, retry/race/stale handling, same-origin/token/lock API and before-after UI; distinguish deterministic gates, synthetic same-model pilot, real preview and unverified real semantic accuracy.",
+    "Read-only: do not edit files, start agents, publish, merge, change providers, renew old episodes or rerun tests requiring writes. Routine actionable defects are changes_requested, not new owner authorization requirements.",
+    "Read only changed documentation sections and compact source/evidence for this extension, avoiding historical whole-doc/log dumps. Do not use browser/CUA/network; those capabilities are outside the read-only source-review scope."
+  ],
+  "mandatory_evidence": [
+    "Current complete CoRA regression and JS syntax evidence",
+    "Synthetic revision pilot including prior failed attempts, clearly separated from real-source accuracy",
+    "Bilingual implementation/design/master synchronization",
+    "Existing real review server with isolated DB, browser inspection limits explicitly recorded"
+  ],
+  "merge_authorized": false
+}

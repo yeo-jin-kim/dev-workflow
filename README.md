@@ -468,6 +468,23 @@ changed.
 
 Delivery review completed — 2026-11-28: independent read-only follow-up passed all five criteria with no blockers or owner decisions. Earlier timeouts, requested correction and failed pilots remain preserved. This status annotation changes documentation only; commit/push is branch delivery, not merge or semantic adoption.
 
+## Contextual revision review integration — 2026-11-28
+
+Added `contracts/quality/contextual-revision-candidates.json`, a read-only delivery
+review contract for CoRA's owner-requested alternative revision extension. Runtime
+construction, revalidation, review UI and human pool release remain entirely in
+CoRA; this controller has no target import or new runtime feature. Existing source,
+hit, approval, publication and exhausted repair-episode boundaries remain intact.
+Current target validation and independent verdict are recorded in the private
+revision-bound delivery report; prior controller 190-test result belongs to the
+source-retrieval delivery, not a new test execution here. No merge is authorized.
+
+
+Validation: target696-test suite and2/2 fixed synthetic Gemma revision cases pass;
+final independent follow-up passes all five criteria. Prior timeout and two fixed
+findings remain preserved. Controller runtime is unchanged; contract JSON and
+bilingual markers were inspected. Exact commits/CI are in the private delivery report.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -892,3 +909,17 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 원본·그래프·예상 정답·기준 횟수·과거 실험 한도는 바꾸지 않았다.
 
 전달 검토 완료 — 2026-11-28: 독립적인 읽기 전용 후속 검토가 다섯 기준을 모두 통과했고 차단 항목이나 사용자 결정 요청은 없었다. 앞선 시간 초과·수정 요청·실패 시험은 보존한다. 이 상태 주석은 문서만 바꾸며 commit/push는 브랜치 전달이지 병합이나 의미 채택이 아니다.
+
+## 맥락 수정 검토 연결 — 2026-11-28
+
+사용자가 요청한 CoRA 대안 수정 확장의 읽기 전용 전달 검토 계약
+`contracts/quality/contextual-revision-candidates.json`을 추가했다. 실행 시 후보 생성·
+재검증·검토 UI·사용자의 pool 반영은 모두 CoRA에 있으며 컨트롤러에 대상 import나
+새 실행 기능은 없다. 원문·hit·승인·게시와 소진된 과거 수정 실험 경계는 그대로다.
+현재 대상 검증과 독립 검토 판정은 해당 버전의 비공개 전달 보고서에 기록한다.
+컨트롤러 검사 190개 결과는 앞선 원문 검색 작업의 기록이며 이번 새 실행 결과가 아니다.
+병합 권한은 없다.
+
+검증: 대상696개 검사와 고정 합성 Gemma 수정 사례2/2 통과. 최종 독립 재검토는
+다섯 기준 모두 통과했다. 앞선 시간 초과와 수정한 지적 두 건을 보존한다. 컨트롤러 실행
+코드는 그대로이며 계약 JSON·언어 표시를 확인했다. 정확한 커밋·CI는 비공개 전달 보고서에 기록한다.
