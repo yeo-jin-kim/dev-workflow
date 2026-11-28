@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "authorization_reference": "REPLACE_WITH_OWNER_AUTHORIZATION",
+  "target": "/ABSOLUTE/PATH/TO/CORA",
+  "contract": "contracts/cora/node-correction.json",
+  "total_seconds": 600,
+  "command": ["/ABSOLUTE/PATH/TO/PYTHON", "-m", "cora.cognition.node_correction", "--review-db", "/ABSOLUTE/PATH/TO/REVIEW.db", "--graph", "/ABSOLUTE/PATH/TO/GRAPH.db", "--snapshot", "/ABSOLUTE/PATH/TO/SNAPSHOT.json", "--evidence-endpoint", "http://127.0.0.1:8766", "--soba-repo", "/ABSOLUTE/PATH/TO/SOBA", "--mlx-python", "/ABSOLUTE/PATH/TO/MLX_PYTHON", "--request", "{request}", "--output", "{output}"]
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "id": "cora-node-correction-candidate-v1",
+  "production_apply_authorized": false,
+  "limits": {"total_seconds_max": 3600, "worker_cycles_max": 1},
+  "scope": "One saved version-bound existing-node request; generate a source-cited correction candidate and validate it. No source, graph, pool, code, or Knowledge mutation. Rename/reclassification and exclusion are candidate annotations only; no Recall change is claimed.",
+  "checks": ["receipt_and_graph_binding", "complete_original_sources", "literal_citations", "same_model_semantic_check_not_independent_proof", "original_graph_unchanged", "preserve_all_evidence", "idempotent_no_budget_restart"],
+  "decisions": ["missing_or_excessive_evidence", "ambiguous_or_unsupported_correction", "other_kind", "canonical_apply_or_code_repair", "time_exhaustion"],
+  "forbidden": ["commands_from_notes", "automatic_semantic_approval", "source_or_evidence_deletion", "merge_or_publication", "renew_previous_experiment"]
+}

@@ -1028,6 +1028,34 @@ final independent follow-up passes all five criteria. Prior timeout and two fixe
 findings remain preserved. Controller runtime is unchanged; contract JSON and
 bilingual markers were inspected. Exact commits/CI are in the private delivery report.
 
+## Existing-node candidate dispatch — 2026-11-28
+
+`tools/node_repair_service.py` adds an independent loopback service using the existing fixed-argv process-group deadline and file-lock primitives. Configure a trusted enabled policy under `projects/` from `projects/cora-node-correction.example.json`, then start `PYTHONPATH=/path/to/cora/src python tools/node_repair_service.py --policy projects/.local/node.json --port 8786`. CoRA connects with `--topic-workflow-endpoint http://127.0.0.1:8786`. This service is separate from the old mixed-node/Recall intake and does not renew its experiments.
+
+Only a saved 64-hex receipt ID crosses the connection. Session token, Host/Origin, JSON size and fixed-route checks protect the local API; local notes are not authenticated identity or production authority. The configured domain command reads the receipt from the configured private review database and validates graph/snapshot/source bindings. No target package is imported by the controller. The durable `.local/node-repairs` queue dispatches once, preserves deadline and failed/interrupted evidence, and never requeues an interrupted running job. Policy/contract and target-source changes block dispatch/completion. One service lock owns the queue.
+
+The contract `contracts/cora/node-correction.json` permits source-grounded candidate annotations only: rename, review classification or proposed exclusion. No canonical mutation, Recall fix, code editing, approval or publication is performed by this worker. Missing/large evidence, ambiguity, other requests and exhaustion stop for a scoped decision. The UI submits new requests and supports explicit start/status for saved ones. Candidate semantic checking uses the same local model, not independent proof. A source-backed candidate still requires owner review and a future separately scoped apply mechanism.
+
+Validation and live connection evidence are recorded in the delivery annotation. This feature does not establish real-source semantic correction accuracy, OS sandbox isolation or automatic graph application.
+
+## Node-service delivery validation — 2026-11-28
+
+Controller full regression before the final timeout/controller-code-binding additions: **195 tests passed in 147.856 seconds**. The five focused node-service tests passed again after those additions; final exact-head push CI is a required publication check. Coverage exercises HTTP Origin/token gates, fixed-ID envelopes, real durable duplicate transitions, expired/interrupted allowance refusal, authority mutation and invalid worker identity. A copied CoRA review store on 8784 submitted a test-only receipt through the actual 8787 service and actual CoRA domain subprocess. It stopped with `decision_required` on full-source size, and the browser showed the reason; repeat Start preserved the same result/deadline. This is dispatch/failure evidence, not successful real-data repair. The later CoRA early `other`-scope guard is covered by its deterministic tests, not that historical receipt.
+
+CoRA current tests passed 740 in 21.36 seconds; JS syntax passed. One tiny synthetic Gemma rename candidate passed after two rejected malformed proposals (wrong action, wrong source ID); preserved logs do not prove domain-general semantic quality. Actual 8783 now uses the external 8786 service with the real review DB; read-only connection checks show both enabled and zero test receipts. Tests used a separate copied store. Original graph/snapshot hashes are unchanged. Independent source/documentation reviews and publication revisions are retained in the private delivery report. No old experiment, production apply or merge was started.
+
+## Watchdog and clock hardening — 2026-11-28
+
+The first independent controller review requested clock-rollback and orphan-worker protection. Queue records now bind wall time and system monotonic time. Dispatch takes the smaller remaining allowance; backward wall time, incompatible boot/clock reference or monotonic reset stops for a decision. Restart and duplicate requests retain the original values.
+
+`tools/node_job.py` supervises the fixed command in its own child process group, using a monotonic deadline and actual service-parent identity. If the service disappears, receives interruption or exceeds the deadline, the watchdog terminates the worker group, escalates after three seconds and records the outcome. Descendants in that group are also stopped when the direct worker exits. Recovery waits for watchdog evidence and refuses service restart if termination cannot be verified or the group may still exist. This is lifecycle control for trusted workers, not hostile-process OS isolation; a deliberately escaping process or forcibly killed watchdog requires operator cleanup, with no automatic resume.
+
+Nine focused tests passed in 6.960 seconds, including actual child termination on deadline and abrupt parent SIGKILL, clock rollback and missing watchdog proof. Earlier 195-test logs predate this hardening; final current-source full suite and independent rereview are in the private delivery record and exact-head CI is required. Latest CoRA source has 742 passing tests after the rename label-grounding follow-up; its automatic worker treats unquoted semantic aliases as decision_required without changing topic-pool semantic identity rules.
+
+## Final watchdog deadline follow-up — 2026-11-28
+
+The second review found a polling race: a worker exiting just after the deadline could otherwise appear completed. The watchdog now conservatively rechecks monotonic time after the polling loop and marks late completion as deadline exhaustion. The service passes the original absolute monotonic deadline, so launch overhead cannot add worker time. Additional negative regressions simulate completion between polls and a process disappearing during termination; the latter still writes finished watchdog evidence. Current positive/negative and full-suite logs are paired with before/after source manifests and log hashes in the private `revision-evidence.json`; the bilingual private delivery report distinguishes earlier results from this final revision. Earlier nine-test and 199-test evidence is historical, not proof of this follow-up. A final test-only follow-up separates wrong candidate identity from nonzero worker exit, checking that even a structurally valid candidate cannot be published after a failed process. Runtime is unchanged; current focused evidence and the prior full-suite binding are distinguished in the private report, and exact-head CI remains required.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1883,3 +1911,31 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 검증: 대상696개 검사와 고정 합성 Gemma 수정 사례2/2 통과. 최종 독립 재검토는
 다섯 기준 모두 통과했다. 앞선 시간 초과와 수정한 지적 두 건을 보존한다. 컨트롤러 실행
 코드는 그대로이며 계약 JSON·언어 표시를 확인했다. 정확한 커밋·CI는 비공개 전달 보고서에 기록한다.
+
+## 기존 노드 후보 실행 연결 — 2026-11-28
+
+`tools/node_repair_service.py`는 기존 고정 명령·프로세스 그룹 마감·파일 잠금 기능을 사용하는 독립 루프백 서비스를 추가한다. `projects/cora-node-correction.example.json`을 참고해 `projects/` 아래에 신뢰할 수 있는 활성 정책을 설정하고 `PYTHONPATH=/path/to/cora/src python tools/node_repair_service.py --policy projects/.local/node.json --port 8786`으로 실행한다. CoRA는 `--topic-workflow-endpoint http://127.0.0.1:8786`으로 연결한다. 기존 혼합 노드·Recall 접수와 별도 서비스이며 과거 실험 한도를 갱신하지 않는다.
+
+연결에는 저장된 접수의 64자리 16진 ID만 전달한다. 세션 토큰·Host/Origin·JSON 크기·고정 경로 검사로 로컬 API를 보호한다. 로컬 메모는 인증된 신원이나 운영 반영 권한이 아니다. 설정된 도메인 명령이 지정된 비공개 검토 DB의 기록을 읽고 그래프·snapshot·원문 연결을 검증한다. 컨트롤러가 대상 패키지를 가져오지 않는다. `.local/node-repairs`의 영속 큐가 한 번만 실행하며 마감과 실패·중단 증거를 보존하고 실행 중 중단된 작업을 재접수하지 않는다. 정책·계약·대상 소스가 달라지면 시작과 완료를 차단한다. 서비스 잠금으로 큐 소유자를 하나로 제한한다.
+
+`contracts/cora/node-correction.json`은 원문 근거가 있는 후보 주석, 즉 이름 수정·검토 분류·제외 제안만 허용한다. 작업자는 정식 그래프 변경·Recall 수정·코드 편집·승인·게시를 하지 않는다. 근거 누락·용량 초과·모호함·기타 요청·한도 소진은 범위 판단을 위해 멈춘다. 화면에서 새 요청을 제출하고 저장된 요청의 명시적 시작·상태 확인을 할 수 있다. 후보 의미 검사는 같은 로컬 모델로 하므로 독립 증명이 아니다. 근거 있는 후보도 사용자 검토와 추후 별도 범위의 반영 기능이 필요하다.
+
+검증과 실제 연결 증거는 전달 주석에 기록한다. 실데이터 수정 의미 정확성·운영체제 격리·자동 그래프 반영을 입증하지 않는다.
+
+## 노드 서비스 전달 검증 — 2026-11-28
+
+최종 연결 시간 제한·컨트롤러 코드 식별값 추가 전 전체 컨트롤러 검사에서 **195개가 147.856초에 통과**했다. 추가 후 노드 서비스 집중 검사 5개를 다시 통과했다. 게시 시 최종 커밋의 push CI도 필수로 확인한다. HTTP Origin/토큰 보호·ID 전용 입력·영속 중복 상태 전이·만료/중단 한도 재시작 거절·권한 파일 변경·잘못된 작업자 결과 식별값을 검사한다. 복사한 CoRA 검토 DB의 8784 화면에서 시험 요청을 제출해 실제 8787 서비스와 실제 CoRA 도메인 하위 프로세스까지 실행했다. 전체 원문 용량 제한으로 `decision_required`가 됐고 화면에 이유가 표시됐다. 시작을 반복해도 결과와 마감이 유지됐다. 이는 실행·실패 경로 증거이며 실데이터 수정 성공의 증거가 아니다. 이후 CoRA의 `other` 범위 조기 차단은 결정적 검사로 확인했으며 과거 시험 기록으로 주장하지 않는다.
+
+현재 CoRA 검사는 740개가 21.36초에 통과했고 JS 문법 검사도 통과했다. 작은 Gemma 합성 이름 수정 후보 하나는 앞선 작업 유형·원문 ID 오류 두 번을 거절한 뒤 통과했다. 보존 로그로 도메인 일반 의미 품질을 입증하지 않는다. 실제 8783은 실제 검토 DB와 외부 8786 서비스에 연결했다. 읽기 전용 점검에서 양쪽 활성 상태와 시험 접수 0건을 확인했다. 시험에는 별도 복사 DB를 썼다. 원본 그래프·snapshot 해시는 그대로다. 독립 소스/문서 검토와 게시 버전은 비공개 전달 보고서에 보존한다. 과거 실험·운영 반영·병합을 시작하지 않았다.
+
+## 감시 작업자와 시간 한도 보완 — 2026-11-28
+
+첫 컨트롤러 독립 검토에서 시간 역행과 고아 작업자 보호를 요청했다. 큐 기록에 시계 시간과 시스템 단조 시간을 함께 연결했다. 실행 시 남은 시간 중 작은 값을 사용하며 시계 역행·호환되지 않는 부팅/시간 기준·단조 시간 초기화는 판단 필요로 멈춘다. 재시작·중복 요청은 원래 값을 유지한다.
+
+`tools/node_job.py`는 고정 명령을 별도 하위 프로세스 그룹에서 감시하며 단조 시간 마감과 실제 서비스 부모 신원을 확인한다. 서비스가 사라지거나 중단 신호를 받거나 마감을 넘으면 작업자 그룹을 종료하고 3초 후 필요하면 강제 종료한 뒤 결과를 기록한다. 직접 작업자가 끝나도 같은 그룹의 하위 프로세스를 종료한다. 복구는 감시 작업자 증거를 기다리며 종료를 확인할 수 없거나 그룹이 남아 있을 가능성이 있으면 서비스 재시작을 거절한다. 신뢰하는 작업자의 생명주기 관리이며 악성 프로세스의 운영체제 격리는 아니다. 고의로 그룹을 벗어난 작업자나 강제 종료된 감시 작업자는 운영자 정리가 필요하고 자동 재개하지 않는다.
+
+집중 검사 9개가 6.960초에 통과했다. 실제 하위 프로세스의 마감 종료·부모 SIGKILL 후 종료·시계 역행·감시 증거 누락을 확인한다. 앞선 195개 검증은 이 보완 전 기록이며 최종 소스 전체 검사·독립 재검토는 비공개 전달 기록에 보존하고 최종 커밋 CI도 필수다. 최신 CoRA는 이름 근거 보완 후 742개 검사를 통과했다. 자동 작업자는 인용문에 없는 의미상 별칭을 decision_required로 남기며 토픽 pool 의미상 동일성 규칙을 바꾸지 않는다.
+
+## 최종 감시 작업자 마감 보완 — 2026-11-28
+
+두 번째 검토에서 폴링 경계 문제가 발견됐다. 마감 직후 끝난 작업을 완료로 볼 수 있었다. 이제 폴링이 끝난 뒤에도 단조 시간을 보수적으로 재확인해 늦은 종료를 마감 소진으로 분류한다. 서비스는 원래의 절대 단조 시간 마감을 전달하므로 실행 준비 시간으로 작업 시간이 늘어나지 않는다. 폴링 사이 종료와 종료 신호 직전에 프로세스가 사라지는 상황을 모사하는 음성 회귀 검사를 추가했다. 후자도 감시 종료 증거를 기록한다. 현재 양성/음성·전체 검사 로그에는 실행 전후 소스 manifest와 로그 해시를 비공개 `revision-evidence.json`에 연결하고, 영문/한글 비공개 전달 보고서에서 과거 결과와 최종 버전을 구분한다. 앞선 9개·199개 검증은 이 후속 보완의 증거가 아닌 과거 기록이다. 최종 검사 전용 보완에서는 잘못된 후보 식별값과 작업자 실패 코드를 분리하고, 구조상 유효한 후보도 프로세스가 실패하면 게시되지 않는지 확인한다. 실행 코드는 그대로이며 현재 집중 검사와 이전 전체 검사의 버전 연결을 비공개 보고서에서 구분하고 최종 커밋 CI도 필수다.
