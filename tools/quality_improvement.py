@@ -149,7 +149,7 @@ class Protocol:
         self.checkpoint(stage,active_step=None,expected_digest=digest(self.target))
         return result
 
-    def run(self):
+    def run(self, *, deadline=None, expected_head=None):
         # Target lock is shared with existing W1/W2 runners; episode lock prevents duplicate consumption.
         with lock(ROOT/'.local/locks'/hashlib.sha256(str(self.target).encode()).hexdigest()),lock(self.folder/'lock'):
             if self.file.exists():
@@ -163,8 +163,9 @@ class Protocol:
                 # A process killed between checkpoints must never silently rerun a mutating step.
                 self.checkpoint('interrupted',reason='Interrupted episode requires operator recovery; original budget/evidence preserved')
                 return self.state
+            if expected_head is not None and git(self.target,'rev-parse','HEAD')!=expected_head:raise ValueError('Approved quality baseline HEAD moved')
             if git(self.target,'status','--porcelain'):raise ValueError('Clean candidate baseline required')
-            self.state={'schema_version':1,'episode_id':self.cfg['episode_id'],'authority':self.authority,'head':git(self.target,'rev-parse','HEAD'),'expected_digest':digest(self.target),'deadline':time.time()+self.cfg['total_seconds'],'cycles':0,'history':[],'merge_authorized':False,'publication_authorized':False}
+            self.state={'schema_version':1,'episode_id':self.cfg['episode_id'],'authority':self.authority,'head':git(self.target,'rev-parse','HEAD'),'expected_digest':digest(self.target),'deadline':min(time.time()+self.cfg['total_seconds'], deadline) if deadline is not None else time.time()+self.cfg['total_seconds'],'cycles':0,'history':[],'merge_authorized':False,'publication_authorized':False}
             self.checkpoint('preflight')
             try:
                 initial=self.step('evaluate',0,{'phase':'baseline','cases':self.cases})

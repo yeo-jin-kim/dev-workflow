@@ -1,8 +1,14 @@
 <!-- document-language: en -->
 # Reviewable delivery workflow design
 
-**Status, 2026-11-05:** W1 revision 2 implementation candidate exists in the separate development checkout. Actual Chrome adapter, durable evidence/state and branch publisher are implemented as a candidate. The real pilot exhausted three cumulative cycles and remains unaccepted; an additional authorized trial is required. PR creation and scheduler are not implemented or activated. The contract and frozen
-acceptance scenarios are in `contracts/dev-workflow/W1-reviewable-delivery.*`.
+**Current status, 2026-11-29:** W1 is implemented and its bounded real recovery
+pilot reached `ready_for_merge_approval` at CoRA `81b1e21` (actual worker, checks,
+Chrome, independent review, automatic commit/push, exact-head CI and report).
+Later entries preserve failed earlier attempts; they are historical. This is a
+constrained pilot, not general semantic certification. The new unified work-item
+layer is described in [design 04](04-unified-work-items.md); its current real-pilot
+outcome is recorded separately. No scheduler or automatic merge is installed.
+Frozen W1 scenarios remain `contracts/dev-workflow/W1-reviewable-delivery.*`.
 
 ## Existing behavior and proposed boundary
 
@@ -424,11 +430,13 @@ Only the runner image was pinned; the complete test command remains unchanged.
 
 # 검토 가능한 개발 결과 전달 워크플로 설계
 
-**2026-11-05 상태:** W1 revision 2 구현 후보가 별도 개발 체크아웃에 있다.
-실제 Chrome 어댑터·영속 증거/상태·브랜치 게시기를 후보로 구현했다.
-실제 파일럿은 누적 3회를 소진해 아직 수용되지 않았으며 추가 승인 시험이 필요하다.
-PR 생성과 스케줄러는 구현·활성화하지 않았다. 계약과 고정 수용 사례는
-`contracts/dev-workflow/W1-reviewable-delivery.*`에 있다.
+**현재 상태, 2026-11-29:** W1을 구현했고 제한된 실제 복구 파일럿이 CoRA
+`81b1e21`에서 `ready_for_merge_approval`에 도달했다. 실제 작업자·검사·Chrome·
+독립 검토·자동 commit/push·해당 커밋 CI·보고서가 통과했다. 뒤의 과거 실패 기록은
+당시 이력이다. 제한된 파일럿이며 일반적 의미 품질 인증이 아니다. 새 통합 작업 계층은
+[설계 04](04-unified-work-items.md)에 설명하며 현재 실제 파일럿 결과는 따로 기록한다.
+스케줄러·자동 병합은 설치하지 않았다. W1 고정 사례는
+`contracts/dev-workflow/W1-reviewable-delivery.*`를 유지한다.
 
 ## 기존 동작과 제안 경계
 

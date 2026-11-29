@@ -530,6 +530,16 @@ Repository hygiene: both main branches were updated; CoRA merged the current Kno
 
 Current CoRA full regression: **972 passed in 29.42 seconds**. Controller retry: **202 passed in 152.544 seconds**; the initial suite failed one case because the cumulative deadline was exhausted during GitHub capability preflight, as preserved in the original traceback; the timing cause is not established. That unchanged case separately passed in 1.309 seconds. No production deadline or assertion was relaxed. Current controller dispatch/watchdog focus: 12 passed in 6.946 seconds. Final regressions also preserve raw URL provenance/source revision identity while masking extraction input, and discard LLM advisory output if the approved summaries change during the call. Real web dispatch inspected 22 of 28 originals (6 unavailable), saved summaries, then a separate explicit 22-source summary scope reused 22 cached inspections with **0 original reads**. Missing-summary preflight blocked execution instead of fetching originals. These results verify plumbing/guards, not general LLM topic accuracy. Final source manifests, test logs, browser captures and independent review are private ignored evidence; final publication/main CI is reported separately.
 
+## Unified work items — 2026-11-29
+
+A new experimental manager connects existing delivery, quality-to-delivery, answer
+and node routes under one incident ID with pinned authority, one cumulative deadline,
+no duplicate dispatch and revision-bound human test notes. The existing console lists
+these work items. Optional trusted Recall-intake routing preserves the original
+answer policy/deadline. No new checkout, scheduler, automatic merge or old-budget
+renewal. See [unified design](docs/04-unified-work-items.md). Implementation and actual live-pilot acceptance
+are separate; final validation is recorded in private revision-bound evidence.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1010,3 +1020,12 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ### 전달 검증 — 보수적 검토
 
 현재 CoRA 전체 회귀 **972개가 29.42초에 통과**했다. 컨트롤러 재실행은 **202개가 152.544초에 통과**했다. 최초 전체 검사는 GitHub 권한 사전 점검 중 누적 마감 소진으로 한 사례가 실패했으며 원본 traceback을 보존했다. 시각·시간 소진 원인은 확정하지 않았다. 동일 사례는 변경 없이 단독 실행에서 1.309초에 통과했다. 제품 시간 한도나 단언을 완화하지 않았다. 현재 컨트롤러 실행·감시 집중 검사는 12개가 6.946초에 통과했다. 최종 회귀는 추출 입력의 URL을 가리면서 원문 URL 출처·원문 버전 식별을 보존하고, LLM 호출 중 승인된 요약이 바뀌면 참고 결과를 폐기하는 경로도 검증한다. 실제 웹 실행은 원문 28개 중 22개를 확인하고(6개 조회 불가) 요약을 저장했다. 이후 별도의 명시적 22개 요약 범위에서 캐시 22개를 재사용하고 **원문 조회 0회**를 확인했다. 요약이 없는 사전 계획은 원문을 자동 조회하는 대신 실행을 막았다. 이는 연결·보호 검증이며 일반적인 LLM 토픽 정확성은 아니다. 최종 소스 목록 해시·검사 로그·브라우저 기록·독립 검토는 무시된 비공개 근거로 보존하며 최종 게시·main CI는 별도 보고한다.
+
+## 통합 작업 — 2026-11-29
+
+실험적 관리자가 기존 개발 전달·품질 개선 후 전달·답변·노드 경로를 문제 ID 하나로
+연결한다. 권한 입력·누적 마감·중복 실행 방지·버전에 연결된 휴먼 테스트 메모를
+유지한다. 기존 검토 화면에 이 작업들이 표시된다. 선택적인 신뢰된 Recall 접수
+경로도 원래 답변 정책·마감을 보존한다. 새 작업 폴더·스케줄러·자동 병합·과거 한도
+갱신은 추가하지 않는다. [통합 설계](docs/04-unified-work-items.md)를 따른다. 구현과 실제 파일럿 수용을 구분하며
+최종 검증은 비공개 버전 연결 근거에 기록한다.

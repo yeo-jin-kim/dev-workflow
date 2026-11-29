@@ -86,6 +86,19 @@ def make_server(folder,port=0,queue=None):
                     try:packets.append(item(folder,p.stem))
                     except (ValueError,OSError,KeyError) as error:packets.append({'id':p.stem,'query':'Evidence needs revalidation / 검증 자료 재확인 필요','reason':str(error),'status':'decision_required','canRetest':False})
                 entries=packets+[v for v in queued_items(queue) if v['id'] not in {p['id'] for p in packets}]
+                import workflow_jobs as jobs
+                work=jobs.ROOT/'.local/work-items'
+                if work.exists():
+                    for directory in work.iterdir():
+                        if not directory.is_dir() or not re.fullmatch('[a-f0-9]{64}',directory.name):continue
+                        try:
+                            value=jobs.status(directory.name)
+                            value.update(kind='work_item',query=value['summary'])
+                            if value.get('report'):value['report']=jobs.read(jobs.private(value['report']))
+                            entries.append(value)
+                        except (ValueError,OSError,KeyError) as error:
+                            entries.append({'id':directory.name,'query':'Work item requires revalidation / 작업 재검증 필요','kind':'work_item','status':'decision_required','reason':str(error),'canRetest':False})
+
                 if route=='/api/items':self.send(200,[{k:v[k] for k in ('id','query','status')} for v in entries]);return
                 if route.startswith('/api/items/'):
                     value=next((v for v in entries if v['id']==route.removeprefix('/api/items/')),None)
@@ -101,7 +114,9 @@ def make_server(folder,port=0,queue=None):
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<=32768:raise ValueError('Invalid request size.')
                 data=json.loads(self.rfile.read(size));path=folder/(parts[3]+'.json')
-                if parts[4]=='retest':value=h.retest(path,data.get('decision'),data.get('reason'))
+                if parts[4]=='retest':
+                    import workflow_jobs as jobs
+                    value=jobs.retest(parts[3],data.get('decision'),data.get('reason')) if (jobs.ROOT/'.local/work-items'/parts[3]).is_dir() else h.retest(path,data.get('decision'),data.get('reason'))
                 else:
                     required,forbidden=data.get('required',[]),data.get('forbidden',[])
                     if not all(isinstance(v,list) and all(isinstance(x,str) for x in v) for v in (required,forbidden)):raise ValueError('Claim arrays required.')

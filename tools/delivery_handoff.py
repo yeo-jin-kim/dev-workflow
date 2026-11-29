@@ -76,7 +76,7 @@ def validate_report(path, report):
         candidate=Path(name).resolve()
         if candidate.suffix!='.json' or not candidate.is_relative_to(ROOT):continue
         cfg=read(candidate)
-        if isinstance(cfg,dict) and cfg.get('schema_version')==2 and cfg.get('root')==state.get('target') and cfg.get('delivery',{}).get('head')==report['source_branch']:
+        if isinstance(cfg,dict) and cfg.get('schema_version')==2 and isinstance(cfg.get('root'),str) and (ROOT/cfg['root']).resolve()==Path(state.get('target','')).resolve() and cfg.get('delivery',{}).get('head')==report['source_branch']:
             task_contract=effective_contract(read((ROOT/cfg['contract']).resolve()))
             if {c['id'] for c in task_contract.get('criteria',[])}=={c['id'] for c in report['review']['criteria']}:projects.append((candidate,cfg,expected_hash))
     if len(projects)!=1:raise ValueError('Pinned trusted task project required.')

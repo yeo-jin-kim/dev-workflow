@@ -60,9 +60,19 @@ class Intake:
             cfg,project,contract,files,authority=ri.policy_inputs(answer_policy)
             if contract.get('id')!='cora-recall-answer-repair-v1':raise ValueError('Dedicated answer repair contract required.')
             self.answer_policy=str(Path(answer_policy).resolve());self.answer_authority=authority
+        self.work_item_policy=self.cfg.get('work_item_policy')
+        self.work_item_route=self.cfg.get('work_item_route','answer-repair')
+        if self.work_item_policy:
+            import workflow_jobs as jobs
+            _,route,_,self.work_item_authority=jobs.configuration(self.work_item_policy,self.work_item_route)
+            if route['engine']!='answer' or not self.answer_policy or Path(route['answer_policy']).resolve()!=Path(self.answer_policy).resolve():
+                raise ValueError('Unified answer route must use the same approved answer policy')
         self.token=secrets.token_urlsafe(32);self.mutex=threading.Lock();self.wake=threading.Event();self.stop=threading.Event()
 
     def guard(self):
+        if self.work_item_policy:
+            import workflow_jobs as jobs
+            if jobs.configuration(self.work_item_policy,self.work_item_route)[3]!=self.work_item_authority:raise ValueError('Work-item authority changed; no dispatch')
         if hashlib.sha256(self.policy.read_bytes()).hexdigest()!=self.policy_hash:raise ValueError('Trusted policy changed; restart and review again.')
         if hashlib.sha256(self.contract_path.read_bytes()).hexdigest()!=self.contract_hash:raise ValueError('Trusted contract changed; review again.')
         snapshot=(Path(self.cfg['target'])/self.cfg['snapshot']).resolve()
@@ -174,8 +184,16 @@ class Intake:
                     if r['answer_policy']!=self.answer_policy or ri.fingerprint([Path(p) for p in r['answer_authority']])!=r['answer_authority']:raise ValueError('Answer authority changed; no dispatch.')
                     r['run']=str(out);save(path,r)
                     notes=self.queue/(key+'-notes.json');save(notes,r['notes']);notes.chmod(0o600)
-                    command=[sys.executable,str(q.ROOT/'tools/answer_dispatch.py'),'--notes',str(notes),'--policy',self.answer_policy,'--output',str(out),'--deadline',str(r['deadline'])]
-                    execute(command,q.ROOT,self.queue/(key+'-dispatch.log'),max(.01,r['deadline']-time.time()))
+                    if self.work_item_policy:
+                        import workflow_jobs as jobs
+                        job=jobs.submit(self.work_item_policy,{'incidentId':'review-'+key,'route':self.work_item_route,'summary':r['notes']['reason'],'payload':r['notes']},deadline=r['deadline'])
+                        r['work_item_id']=job['id'];save(path,r)
+                        outcome=jobs.run(job['id']);out=jobs.location(job['id'])/'answer'
+                        if outcome['status']!='awaiting_human_retest' or not (out/'receipt.json').exists():
+                            r.update(status=outcome['status'],reason=outcome.get('reason','Inspect unified work item'),ended_at=time.time());save(path,r);return r
+                    else:
+                        command=[sys.executable,str(q.ROOT/'tools/answer_dispatch.py'),'--notes',str(notes),'--policy',self.answer_policy,'--output',str(out),'--deadline',str(r['deadline'])]
+                        execute(command,q.ROOT,self.queue/(key+'-dispatch.log'),max(.01,r['deadline']-time.time()))
                     receipt=q.read(out/'receipt.json')
                     r.update(status=receipt.get('phase','decision_required'),run=str(out),reason=receipt.get('reason','개발 실행 결과를 확인해 주세요.'),ended_at=time.time())
                     save(path,r);return r

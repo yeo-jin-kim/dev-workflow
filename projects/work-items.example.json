@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "authorization_reference": "REPLACE_WITH_ACTUAL_OWNER_SCOPE_AND_BUDGET",
+  "routes": {
+    "approved-development": {
+      "engine": "delivery",
+      "project": "projects/REPLACE.json",
+      "total_seconds": 3600,
+      "max_cycles": 5
+    },
+    "quality-repair": {
+      "engine": "quality_delivery",
+      "project": "projects/REPLACE.json",
+      "quality_policy": "projects/REPLACE-quality.json",
+      "total_seconds": 3600,
+      "max_cycles": 5
+    },
+    "answer-repair": {
+      "engine": "answer",
+      "answer_policy": "projects/REPLACE-answer.json",
+      "total_seconds": 3600,
+      "max_cycles": 5
+    },
+    "node-review": {
+      "engine": "node",
+      "node_policy": "projects/cora-node-correction.example.json",
+      "total_seconds": 600,
+      "max_cycles": 1
+    }
+  }
+}

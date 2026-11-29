@@ -38,13 +38,18 @@ def save(path, value):
 
 
 def execute(argv, root, log, timeout, prompt=None):
+    shared_group = os.environ.get('DEV_WORKFLOW_GROUP_BOUNDARY') == str(os.getpgrp())
     with log.open('w') as out:
         proc = subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE if prompt else subprocess.DEVNULL,
-                                stdout=out, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+                                stdout=out, stderr=subprocess.STDOUT, text=True, start_new_session=not shared_group)
         try:
             proc.communicate(prompt, timeout=timeout)
         except (subprocess.TimeoutExpired, KeyboardInterrupt):
             import signal
+            if shared_group:
+                # The enclosing watchdog owns this group. Stop the whole job;
+                # a phase timeout must not leave descendants running during retry.
+                os.killpg(os.getpgrp(), signal.SIGTERM)
             os.killpg(proc.pid, signal.SIGTERM)
             try:
                 proc.wait(timeout=5)

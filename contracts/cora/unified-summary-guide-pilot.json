@@ -1,0 +1,50 @@
+{
+  "id": "cora-summary-review-human-guide",
+  "revision": 1,
+  "authorization": "Owner requested recommended unified lifecycle implementation and one actual CoRA end-to-end task. New bounded pilot, maximum3600seconds/5cycles; no prior episode renewal, graph mutation, PR or merge.",
+  "goal": "Add a practical bilingual human-test checklist for the current conservative topic/node review workflow to existing CoRA documentation. Cover selecting existing node, summary-first default, missing/expired summary blocker, explicit original read up to50, scope/LLM message23000-character plan and separate opt-in, partial extractive summaries, unknown meaning/URL conservatism, and unchanged source/graph. Use runtime source inspection; do not invent UI controls or say this F1 browser harness verifies topic UI. Add a concise affected design/master status pointer. Do not change source, tests, fixtures or original data.",
+  "allowed_paths": [
+    "docs/implementation/04-real-data-recall-review.md",
+    "docs/design/15-topic-candidate-review.md",
+    "docs/00-master-design.md"
+  ],
+  "criteria": [
+    {
+      "id": "human_guide",
+      "requirement": "Actionable English-first/Korean-second checklist matches actual topic_review API/UI and review_evidence policy; distinguishes partial summaries, explicit originals, optional LLM and graph limits."
+    },
+    {
+      "id": "scope",
+      "requirement": "Only listed docs change; no src/test/protected/source/graph edits, no fabricated validation. Existing Knowledge status and prior history retained."
+    },
+    {
+      "id": "validation",
+      "requirement": "Actual focused runtime regressions and real Chrome production F1 harness pass. F1 is kernel regression only, not full topic UI verification; independent reviewer inspects actual guide source grounding."
+    }
+  ],
+  "checks": [
+    [
+      "/Users/yeojin/Code/cora/.local/workflow-test-env/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "tests/test_review_evidence.py",
+      "tests/test_conservative_topics.py",
+      "tests/test_node_diagnosis.py"
+    ],
+    [
+      "git",
+      "diff",
+      "--check"
+    ]
+  ],
+  "execution_limits": {
+    "total_seconds_max": 3600,
+    "max_cycles_max": 5
+  },
+  "limits": [
+    "No PR, target merge, graph mutation or legacy budget renewal.",
+    "Do not modify source/tests/evaluators to pass; stop for actual semantic choices.",
+    "Use existing clean candidate checkout; no new repository/worktree."
+  ]
+}

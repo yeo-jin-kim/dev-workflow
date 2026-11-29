@@ -1,4 +1,4 @@
-"""W1 opt-in branch/report delivery. Legacy development_loop.py is unchanged."""
+"""W1 opt-in branch/report delivery. Legacy standalone behavior is unchanged."""
 import argparse
 import copy
 import hashlib

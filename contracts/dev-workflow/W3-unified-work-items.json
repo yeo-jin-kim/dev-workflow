@@ -1,0 +1,19 @@
+{
+  "id": "W3-unified-work-items",
+  "revision": 1,
+  "authorization": "Owner requested implementation of recommended unified lifecycle and one real end-to-end CoRA validation; no automatic merge, graph apply or renewal of old episodes.",
+  "goal": "Connect existing bounded engines under one incident, retain original evidence and limits, deliver verified candidates to human review without manual stage handoff.",
+  "criteria": [
+    "Immutable request/authority and original shared deadline/cycle ceiling; duplicate, drift and crash do not renew or replay.",
+    "Quality candidate bridge preserves quality proof and runs existing W1 browser/review/publication/exact-head CI/report gates.",
+    "Existing answer intake optionally connects to the approved identical answer route; node remains domain candidate only.",
+    "Human retest notes bind exact verified revision; no merge authority from notes.",
+    "Meaningful positive and negative integration regressions, bilingual implementation/design status, and separate real-pilot evidence."
+  ],
+  "execution_limits": {
+    "total_seconds_max": 3600,
+    "max_cycles_max": 5
+  },
+  "merge_authorized": false,
+  "production_apply_authorized": false
+}

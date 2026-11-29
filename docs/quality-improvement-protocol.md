@@ -1,6 +1,16 @@
 <!-- document-language: en -->
 # Automatic quality improvement protocol
 
+## Optional unified delivery layer — 2026-11-29
+
+The standalone protocol below still does not publish. The new `quality_delivery`
+route in [unified work items](04-unified-work-items.md) can verify its completed
+candidate and automatically invoke existing W1 browser/review/publication/CI/report
+steps, within the original shared deadline and cycle ceiling. It preserves full
+quality evidence and stops if a final delivery gate fails; it never substitutes
+an ungraded generic repair. This implementation does not imply a successful new
+real-source quality-repair experiment. That outcome requires separate live evidence.
+
 ## Status and boundary
 
 Implemented as an experimental controller feature, separate from CoRA. It is not
@@ -378,3 +388,12 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 원본·그래프·예상 정답·기준 횟수·과거 실험 한도는 바꾸지 않았다.
 
 전달 검토 완료 — 2026-11-28: 독립적인 읽기 전용 후속 검토가 다섯 기준을 모두 통과했고 차단 항목이나 사용자 결정 요청은 없었다. 앞선 시간 초과·수정 요청·실패 시험은 보존한다. 이 상태 주석은 문서만 바꾸며 commit/push는 브랜치 전달이지 병합이나 의미 채택이 아니다.
+
+## 선택적 통합 전달 계층 — 2026-11-29
+
+위의 독립 프로토콜 자체는 여전히 게시하지 않는다. 새 [통합 작업](04-unified-work-items.md)의
+`quality_delivery` 경로는 완료한 후보를 확인하고 기존 W1의 브라우저·검토·게시·CI·보고서
+단계를 원래의 공유 마감·수정 상한 안에서 자동 실행한다. 품질 증거 전체를 보존하고
+최종 전달 게이트가 실패하면 평가받지 않은 일반 수정을 대신 수행하지 않고 중단한다.
+이 구현이 새 실제 원문 품질 수정 실험의 성공을 뜻하지는 않는다. 실제 결과는 별도의
+실행 근거가 필요하다.

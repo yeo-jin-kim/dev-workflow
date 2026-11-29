@@ -98,6 +98,42 @@ class IntakeTests(unittest.TestCase):
         status,body=self.http('GET','/api/requests/'+r['id']);self.assertEqual(status,200)
         status,page=self.http('GET',body['resultUrl']);self.assertEqual(status,200);self.assertIn(b'Candidate answer',page)
 
+    def test_optional_unified_answer_route_shares_original_deadline(self):
+        import workflow_jobs as jobs
+        import review_intake as ri
+        self.intake.answer_policy=str(self.policy);self.intake.answer_authority=ri.fingerprint([self.policy])
+        record=self.completed_record();record['context'].update(frontendDirty=False,frontendCommit='a'*40,sourceSha256='b'*64,graphSha256='c'*64)
+        _,r=self.http('POST','/api/requests',{**self.notes,'repairScope':'recall_answer','reviewRecord':record})
+        r=self.intake.get(r['id'])
+        self.intake.work_item_policy='trusted-fixture';self.intake.work_item_route='answer';self.intake.work_item_authority={'fixture':True}
+        key='e'*64
+        def submit(policy,request,*,deadline):
+            self.assertEqual(deadline,r['deadline']);self.assertEqual(request['payload']['reviewRecord'],record)
+            return {'id':key}
+        def run(identity):
+            out=self.root/'.local/work-items'/identity/'answer';out.mkdir(parents=True)
+            q.save(out/'receipt.json',{'phase':'awaiting_human_retest','comparison':{'answer':'Unified fixture'}})
+            return {'status':'awaiting_human_retest'}
+        with patch.object(jobs,'ROOT',self.root),patch.object(jobs,'configuration',return_value=(None,None,None,{'fixture':True})),patch.object(jobs,'submit',side_effect=submit) as accepted,patch.object(jobs,'run',side_effect=run),patch.object(m,'execute',side_effect=AssertionError('must use unified engine')),patch.object(q,'run',side_effect=AssertionError('not mixed node')):
+            result=self.intake.process(r['id']);self.intake.process(r['id'])
+        self.assertEqual(result['status'],'awaiting_human_retest',result.get('reason'));self.assertEqual(result['work_item_id'],key);self.assertEqual(accepted.call_count,1)
+
+    def test_unified_failure_cannot_be_hidden_by_success_shaped_child_receipt(self):
+        import workflow_jobs as jobs
+        import review_intake as ri
+        self.intake.answer_policy=str(self.policy);self.intake.answer_authority=ri.fingerprint([self.policy])
+        record=self.completed_record();record['context'].update(frontendDirty=False,frontendCommit='a'*40,sourceSha256='b'*64,graphSha256='c'*64)
+        _,r=self.http('POST','/api/requests',{**self.notes,'repairScope':'recall_answer','reviewRecord':record})
+        self.intake.work_item_policy='trusted-fixture';self.intake.work_item_route='answer';self.intake.work_item_authority={}
+        key='e'*64
+        def run(identity):
+            out=self.root/'.local/work-items'/identity/'answer';out.mkdir(parents=True)
+            q.save(out/'receipt.json',{'phase':'awaiting_human_retest','comparison':{'answer':'Must not publish as verified'}})
+            return {'status':'decision_required','reason':'Candidate proof invalid'}
+        with patch.object(jobs,'ROOT',self.root),patch.object(jobs,'configuration',return_value=(None,None,None,{})),patch.object(jobs,'submit',return_value={'id':key}),patch.object(jobs,'run',side_effect=run):
+            result=self.intake.process(r['id'])
+        self.assertEqual(result['status'],'decision_required');self.assertEqual(result['reason'],'Candidate proof invalid')
+
     def test_real_review_larger_than_old_limit_is_retained(self):
         record=self.completed_record();record['response']['trace']='x'*300000
         status,result=self.http('POST','/api/requests',{**self.notes,'repairScope':'recall_answer','reviewRecord':record})
