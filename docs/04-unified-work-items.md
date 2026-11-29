@@ -103,6 +103,9 @@ silently relabeled current. Worker/browser/model/CI capability failures remain
 incomplete. Integration fixtures prove plumbing, not general semantic quality;
 real pilot outcomes are recorded separately in the implementation record.
 
+
+Publication path identity follow-up: the real pilot returned safe=true with absolute file paths. The controller incorrectly compared these with relative paths and stopped. Matching now accepts only the same exact repository-relative file identities, rejects outside/traversal/duplicate paths, and preserves raw review receipts. Focused validation is recorded externally; the live pilot remains unaccepted.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -198,3 +201,5 @@ python3 tools/handoff_server.py --port 8788
 삭제는 복구가 아니다.
 
 단일 실험 경로는 `allowed_incident_ids`를 고정해 문제 이름을 바꿔 새 한도를 만들지 못하게 한다. 서로 다른 사례를 승인하는 사용자 정책 아래에서만 재사용 경로가 이 항목을 생략할 수 있다. 작업별 한도는 전역 일일 사용량 계측이 아니다.
+
+게시 경로 식별 보완: 실제 파일럿 검토는 safe=true와 절대 파일 경로를 반환했다. 컨트롤러가 상대경로와 잘못 비교해 중단했다. 이제 동일한 저장소 상대 파일 식별만 허용하고 외부·상위 이동·중복 경로를 거절하며 원본 검토 기록을 보존한다. 집중 검증은 외부에 기록하며 실제 파일럿은 아직 수락되지 않았다.

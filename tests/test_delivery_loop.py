@@ -41,6 +41,7 @@ if Path(sys.argv[0]).name=='codex':
   paths=subprocess.check_output(['git','diff','--name-only',baseline],cwd=root,text=True).splitlines()
   result={'safe':True,'files':paths,'blocking_findings':[],'decision_requests':[],'evidence':'Synthetic publication-safety review of exact allowed task files.'}
   if fault in {'publication_format','publication_still_pending'} and ('-format' not in out.stem or fault=='publication_still_pending'):result['decision_requests']=['Allowed WIP publication; merge stays withheld.']
+  if fault=='publication_absolute':result['files']=[str(root/p) for p in paths]
   if fault=='publication_genuine':result.update(safe=False,decision_requests=['Choose whether to include an unrelated private file.'])
  else:
   passed=(root/'task.txt').read_text().startswith('good') and not (state/'reject_review').exists()
@@ -129,6 +130,18 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(int((self.fixture_state/'workers').read_text()),1)
         commands=[json.loads(p.read_text())['argv'] for p in (self.base/'run').rglob('*.json') if p.name.endswith('.json') and 'argv' in json.loads(p.read_text())]
         self.assertFalse(any('pr' in argv for argv in commands))
+
+    def test_absolute_publication_paths_complete_delivery(self):
+        os.environ['FIXTURE_FAULT']='publication_absolute'
+        s=self.delivery().run()
+        self.assertEqual(s['status'],'ready_for_merge_approval',s.get('handoff'))
+
+    def test_publication_paths_accept_only_same_repository_identity(self):
+        d=self.delivery()
+        self.assertTrue(d.publication_paths_match([str(self.repo/'task.txt')], ['task.txt']))
+        self.assertTrue(d.publication_paths_match(['task.txt'], ['task.txt']))
+        for paths in [[str(self.base/'task.txt')], ['../task.txt'], ['task.txt','task.txt'], ['other.txt'], [None]]:
+            self.assertFalse(d.publication_paths_match(paths, ['task.txt']), paths)
 
     def test_publication_format_clarifies_once_without_dropping_original(self):
         os.environ['FIXTURE_FAULT']='publication_format'

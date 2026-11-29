@@ -561,6 +561,9 @@ migration attestation, not a claim of original journal creation. See [design](do
 Final corrected-source tests, review and any newly authorized trial are recorded
 separately; the first failed trial is never relabeled successful.
 
+
+Publication path identity follow-up: the real pilot returned safe=true with absolute file paths. The controller incorrectly compared these with relative paths and stopped. Matching now accepts only the same exact repository-relative file identities, rejects outside/traversal/duplicate paths, and preserves raw review receipts. Focused validation is recorded externally; the live pilot remains unaccepted.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1067,3 +1070,5 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 하지 않는다. 최초 할당은 업그레이드 전에 날짜가 있는 유지보수 담당자의 이전 확인 기록으로
 보존했으며 원래부터 원장이 있었다고 주장하지 않는다. [설계](docs/04-unified-work-items.md)를 따른다. 보강 소스의
 검사·검토·새 승인 시험은 별도 기록하며 최초 실패를 성공으로 바꾸지 않는다.
+
+게시 경로 식별 보완: 실제 파일럿 검토는 safe=true와 절대 파일 경로를 반환했다. 컨트롤러가 상대경로와 잘못 비교해 중단했다. 이제 동일한 저장소 상대 파일 식별만 허용하고 외부·상위 이동·중복 경로를 거절하며 원본 검토 기록을 보존한다. 집중 검증은 외부에 기록하며 실제 파일럿은 아직 수락되지 않았다.

@@ -350,6 +350,22 @@ class Delivery:
             raise Halt('changes_requested', 'Source/docs changed during browser execution; repeat all required verification.')
         return {}
 
+    def publication_paths_match(self, files, expected):
+        """Compare exact in-repository files without changing raw reviewer evidence."""
+        if not isinstance(files, list) or not all(isinstance(p, str) for p in files):
+            return False
+        normalized = []
+        for value in files:
+            path = Path(value)
+            try:
+                relative = path.relative_to(self.root) if path.is_absolute() else path
+            except ValueError:
+                return False
+            if not relative.parts or '..' in relative.parts:
+                return False
+            normalized.append(relative.as_posix())
+        return len(normalized) == len(set(normalized)) and set(normalized) == set(expected)
+
     def publication_review(self, prompt, label, cap, reserve):
         """Clarify contradictory positive metadata once; never clear decisions ourselves."""
         prompt += '\nUse decision_requests=[] unless an actual unresolved owner choice is required. Authorized WIP publication and withheld merge/acceptance are boundaries, not new questions.'
@@ -386,7 +402,7 @@ class Delivery:
         code,data=self.publication_review(prompt,'candidate-publication-safety',300,180)
         if (code or data.get('safe') is not True or data.get('blocking_findings') != []
                 or data.get('decision_requests') != [] or not data.get('evidence')
-                or set(data.get('files', [])) != set(paths) or manifest(self.root)['digest'] != before):
+                or not self.publication_paths_match(data.get('files'), paths) or manifest(self.root)['digest'] != before):
             raise Halt('publication_blocked', 'Unaccepted candidate publication safety was not established.')
         self.state.update(publication_safety_digest=before, publication_parent=git(self.root,'rev-parse','HEAD'),
                           publication_safety_environment=environment_identity())
@@ -513,7 +529,7 @@ class Delivery:
             code,data=self.publication_review(prompt,'publication-safety',90,10)
             if (code or data.get('safe') is not True or data.get('blocking_findings') != []
                     or data.get('decision_requests') != [] or not data.get('evidence')
-                    or set(data.get('files', [])) != set(self.publisher.scope())
+                    or not self.publication_paths_match(data.get('files'), self.publisher.scope())
                     or manifest(self.root)['digest'] != current):
                 raise Halt('publication_blocked', 'Incomplete publication safety was not established by independent review.')
             self.state.update(publication_safety_digest=current, publication_parent=git(self.root, 'rev-parse', 'HEAD'),
