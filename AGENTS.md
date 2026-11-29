@@ -42,6 +42,12 @@ language. Apply this policy to new and updated documents and check both versions
 
 ---
 
+
+## Checkout hygiene
+
+Reuse existing repositories/worktrees. Do not create a checkout for every small task. Keep feature branches short and merge reviewed work when the owner authorizes it. Remove only verified unused worktrees after checking active processes, uncommitted changes and ignored/private-data backups. Preserve original sources and dirty worktrees; never delete remote repositories merely to reduce local folder count.
+
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -84,3 +90,7 @@ push CI 게이트는 유지한다. PR은 선택 사항이며 프로젝트·작�
 앞으로 생성하는 Markdown 보고서도 영어를 위, 한국어를 아래에 둔다. 기계 필드의 원문은
 각 언어에서 증거임을 명확히 표시해 그대로 인용할 수 있다.
 새 문서와 갱신 문서에 이 정책을 적용하고 두 버전을 모두 확인한다.
+
+## 작업 폴더 관리
+
+기존 저장소·작업 폴더를 재사용하고 작은 작업마다 새 작업 폴더를 만들지 않는다. 기능 브랜치는 짧게 유지하고 사용자 승인 시 검토된 작업을 병합한다. 실행 프로세스·미커밋 변경·무시된 비공개 데이터 백업을 확인한 뒤 실제로 미사용인 작업 폴더만 제거한다. 원문과 미커밋 작업은 보존하며 로컬 폴더 수를 줄이기 위해 원격 저장소를 삭제하지 않는다.

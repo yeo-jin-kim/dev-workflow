@@ -4,18 +4,23 @@
   "production_apply_authorized": false,
   "limits": {
     "total_seconds_max": 3600,
-    "worker_cycles_max": 1
+    "worker_cycles_max": 1,
+    "source_references_max": 50,
+    "llm_input_characters_max": 23000
   },
-  "scope": "One saved version-bound existing-node request; generate a source-cited correction candidate and validate it. No source, graph, pool, code, or Knowledge mutation. Rename/reclassification and exclusion are candidate annotations only; no Recall change is claimed. An explicit diagnose request performs read-only lexical original-source investigation (up to 200 originals, no LLM), reports checked/unresolved coverage and requires human interpretation; it does not propose or apply exclusion.",
+  "scope": "One saved version-bound existing-node request; generate a source-cited correction candidate and validate it. No source, graph, pool, code, or Knowledge mutation. Rename/reclassification and exclusion are candidate annotations only; no Recall change is claimed. An explicit original-mode diagnose request performs read-only lexical original-source investigation (up to 50 explicitly requested originals, no LLM), reports checked/unresolved coverage and requires human interpretation; it does not propose or apply exclusion. New requests default to versioned extractive summaries. Original access and LLM use require displayed, approved evidence/input plans; summaries are advisory only and no automatic original fallback or semantic approval is permitted. Review summaries may be written only in the separate review database; source/graph/pool/Knowledge remain unchanged. Explicitly approved summary-mode diagnosis may request one cited advisory LLM interpretation within the displayed input budget; it remains decision_required and authorizes no semantic graph change. The maximum is 50 selected source references in BOTH summary mode and original mode; total and unselected evidence must remain visible, and unselected references are not reviewed.",
   "checks": [
     "receipt_and_graph_binding",
-    "complete_original_sources",
+    "complete_original_sources_when_required_by_action",
     "literal_citations",
-    "same_model_semantic_check_not_independent_proof",
+    "correction_same_model_check_not_independent_proof",
     "original_graph_unchanged",
     "preserve_all_evidence",
     "idempotent_no_budget_restart",
-    "diagnosis_reports_partial_coverage_without_semantic_approval"
+    "diagnosis_reports_partial_coverage_without_semantic_approval",
+    "summary_first_no_implicit_original_fallback",
+    "explicit_llm_opt_in_and_character_budget",
+    "display_total_selected_and_partial_scope"
   ],
   "decisions": [
     "missing_or_excessive_evidence",
