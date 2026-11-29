@@ -513,6 +513,11 @@ Nine focused tests passed in 6.960 seconds, including actual child termination o
 
 The second review found a polling race: a worker exiting just after the deadline could otherwise appear completed. The watchdog now conservatively rechecks monotonic time after the polling loop and marks late completion as deadline exhaustion. The service passes the original absolute monotonic deadline, so launch overhead cannot add worker time. Additional negative regressions simulate completion between polls and a process disappearing during termination; the latter still writes finished watchdog evidence. Current positive/negative and full-suite logs are paired with before/after source manifests and log hashes in the private `revision-evidence.json`; the bilingual private delivery report distinguishes earlier results from this final revision. Earlier nine-test and 199-test evidence is historical, not proof of this follow-up. A final test-only follow-up separates wrong candidate identity from nonzero worker exit, checking that even a structurally valid candidate cannot be published after a failed process. Runtime is unchanged; current focused evidence and the prior full-suite binding are distinguished in the private report, and exact-head CI remains required.
 
+
+## Unknown-node investigation — 2026-11-29
+
+The node-correction contract now explicitly permits read-only `diagnose` receipts. The same fixed domain-worker command, immutable receipt/graph binding, one invocation and existing deadline apply. CoRA scans originals sequentially (up to 200, at most 1,000,000 characters each), reports URL/body occurrences and unresolved coverage, and leaves the result `decision_required`. No semantic correction approval, graph mutation, new worker cycle or automatic deadline renewal is authorized. The controller has no domain imports; parsing and report presentation remain in CoRA. The 1–5-source/23,000-character model correction limit remains unchanged and is separate from diagnosis. Validation: source/contract inspection; controller runtime is unchanged. Initial CoRA checks before consistency review: 52 focused and 748 full passed. Final consistency-fix validation: 53 focused and 749 full passed. Current controller regression: 202 passed in 155.675 seconds. Live Usp diagnosis checked 22 of 28 originals (6 unavailable), observing 128 URL occurrences and no outside-URL occurrence in checked sources; this is not complete semantic proof. Private source excerpts remain ignored.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -979,3 +984,7 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 최종 감시 작업자 마감 보완 — 2026-11-28
 
 두 번째 검토에서 폴링 경계 문제가 발견됐다. 마감 직후 끝난 작업을 완료로 볼 수 있었다. 이제 폴링이 끝난 뒤에도 단조 시간을 보수적으로 재확인해 늦은 종료를 마감 소진으로 분류한다. 서비스는 원래의 절대 단조 시간 마감을 전달하므로 실행 준비 시간으로 작업 시간이 늘어나지 않는다. 폴링 사이 종료와 종료 신호 직전에 프로세스가 사라지는 상황을 모사하는 음성 회귀 검사를 추가했다. 후자도 감시 종료 증거를 기록한다. 현재 양성/음성·전체 검사 로그에는 실행 전후 소스 manifest와 로그 해시를 비공개 `revision-evidence.json`에 연결하고, 영문/한글 비공개 전달 보고서에서 과거 결과와 최종 버전을 구분한다. 앞선 9개·199개 검증은 이 후속 보완의 증거가 아닌 과거 기록이다. 최종 검사 전용 보완에서는 잘못된 후보 식별값과 작업자 실패 코드를 분리하고, 구조상 유효한 후보도 프로세스가 실패하면 게시되지 않는지 확인한다. 실행 코드는 그대로이며 현재 집중 검사와 이전 전체 검사의 버전 연결을 비공개 보고서에서 구분하고 최종 커밋 CI도 필수다.
+
+## 의미를 모르는 노드 조사 — 2026-11-29
+
+노드 수정 계약은 읽기 전용 `diagnose` 접수를 명시적으로 허용한다. 기존의 고정 도메인 작업자 명령, 변경 불가 접수·그래프 연결, 단일 호출과 시간 한도를 그대로 적용한다. CoRA는 전체 원문을 순차 조회하고(최대 200개·각 최대 1,000,000자) URL·본문 용례와 미해결 범위를 보고하며 결과는 `decision_required`로 남긴다. 의미 수정 승인, 그래프 변경, 추가 작업 주기나 자동 시간 연장은 허용하지 않는다. 컨트롤러는 도메인 코드를 가져오지 않으며 분석·보고서 표시는 CoRA에 둔다. 모델 수정기의 원문 1–5개·23,000자 한도는 조사와 별개로 유지한다. 검증: 소스·계약 검토이며 컨트롤러 실행 코드는 바뀌지 않았다. 일관성 검토 전 CoRA 초기 집중 검사 52개·전체 회귀 748개가 통과했다. 최종 일관성 수정 검증은 집중 53개·전체 749개 통과다. 현재 컨트롤러 회귀 202개가 155.675초에 통과했다. Usp 실원문 조사는 28개 중 22개를 확인했고(6개 조회 불가), 확인한 원문에서 URL 용례 128회·URL 외부 용례 0회이며 완전한 의미 입증은 아니다. 원문 발췌는 비공개로 유지한다.
