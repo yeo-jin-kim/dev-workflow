@@ -425,6 +425,13 @@ Remote CI uses Ubuntu 22.04 for Python 3.9. The initial Ubuntu 26.04 image
 could not install Python 3.9 and never ran tests; its failed run is preserved.
 Only the runner image was pinned; the complete test command remains unchanged.
 
+Publication format follow-up — 2026-11-29: a positive safety result with pending
+metadata gets one bounded clarification; genuine choices/negative verdicts stay
+blocked. Original and clarified outputs remain separate. Semantic review records
+the actual accepted raw filename for downstream handoff validation. This is not
+permission inferred from prose or a merge-policy change. Live failures and final
+corrected-source evidence remain separate in the implementation record.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -785,3 +792,9 @@ EMNLP 전후 비교를 확인했고, 별도로 합성 사례라고 표시한 화
 원격 CI는 Python 3.9를 위해 Ubuntu 22.04를 사용한다. 최초 Ubuntu 26.04
 환경은 Python 3.9 설치 단계에서 실패해 검사를 실행하지 못했고 실패 기록을 보존했다.
 실행 환경만 고정했으며 전체 검사 명령은 바꾸지 않았다.
+
+게시 형식 보완 — 2026-11-29: 긍정 안전성 결과에 대기 메타정보가 있으면 한도 안에서
+한 번만 재확인한다. 실제 선택·부정 판정은 계속 막는다. 원본과 재확인 결과는 각각
+보존한다. 의미 검토는 인계 검증을 위해 실제 수락한 원시 파일명을 기록한다. 문장으로
+권한을 추론하거나 병합 정책을 바꾸지 않는다. 실제 실패와 최종 보강 소스 근거는 구현
+기록에서 구분한다.

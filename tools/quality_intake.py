@@ -65,7 +65,7 @@ class Intake:
         if self.work_item_policy:
             import workflow_jobs as jobs
             _,route,_,self.work_item_authority=jobs.configuration(self.work_item_policy,self.work_item_route)
-            if route['engine']!='answer' or not self.answer_policy or Path(route['answer_policy']).resolve()!=Path(self.answer_policy).resolve():
+            if route['engine']!='answer' or not self.answer_policy or jobs.control_file(route['answer_policy'],'projects')!=Path(self.answer_policy).resolve():
                 raise ValueError('Unified answer route must use the same approved answer policy')
         self.token=secrets.token_urlsafe(32);self.mutex=threading.Lock();self.wake=threading.Event();self.stop=threading.Event()
 

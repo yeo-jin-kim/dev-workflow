@@ -7,7 +7,10 @@
       "engine": "delivery",
       "project": "projects/REPLACE.json",
       "total_seconds": 3600,
-      "max_cycles": 5
+      "max_cycles": 5,
+      "allowed_incident_ids": [
+        "REPLACE_WITH_OWNER_APPROVED_INCIDENT"
+      ]
     },
     "quality-repair": {
       "engine": "quality_delivery",

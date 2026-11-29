@@ -63,7 +63,8 @@ def validate_report(path, report):
     if not verification:raise ValueError('Raw verification receipts required.')
     last=verification[-1];attempt=private(last['evidence_directory'])
     if attempt.parent!=state_path.parent:raise ValueError('Verification is outside the recorded run.')
-    review_path=attempt/'review.json'
+    review_path=private(state.get('last_review_path',str(attempt/'review.json')))
+    if review_path.parent!=attempt or review_path.name not in {'review.json','review-format.json'}:raise ValueError('Accepted review path is outside the recorded attempt')
     if read(review_path)!=report['review']:raise ValueError('Independent review receipt differs.')
     checks=last.get('checks') or []
     raw=sorted(attempt.glob('check-*-execution.json'))

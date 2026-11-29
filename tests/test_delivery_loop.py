@@ -40,6 +40,8 @@ if Path(sys.argv[0]).name=='codex':
   baseline=re.search(r'"baseline_head":\s*"([^"]+)"',prompt).group(1)
   paths=subprocess.check_output(['git','diff','--name-only',baseline],cwd=root,text=True).splitlines()
   result={'safe':True,'files':paths,'blocking_findings':[],'decision_requests':[],'evidence':'Synthetic publication-safety review of exact allowed task files.'}
+  if fault in {'publication_format','publication_still_pending'} and ('-format' not in out.stem or fault=='publication_still_pending'):result['decision_requests']=['Allowed WIP publication; merge stays withheld.']
+  if fault=='publication_genuine':result.update(safe=False,decision_requests=['Choose whether to include an unrelated private file.'])
  else:
   passed=(root/'task.txt').read_text().startswith('good') and not (state/'reject_review').exists()
   if fault=='ci_before_review' and not (state/'cihead').exists():passed=False
@@ -128,16 +130,36 @@ class DeliveryTests(unittest.TestCase):
         commands=[json.loads(p.read_text())['argv'] for p in (self.base/'run').rglob('*.json') if p.name.endswith('.json') and 'argv' in json.loads(p.read_text())]
         self.assertFalse(any('pr' in argv for argv in commands))
 
+    def test_publication_format_clarifies_once_without_dropping_original(self):
+        os.environ['FIXTURE_FAULT']='publication_format'
+        d=self.delivery();s=d.run();self.assertEqual(s['status'],'ready_for_merge_approval',s.get('handoff'))
+        original=d.dir/'attempt-001/candidate-publication-safety.json'
+        clarified=d.dir/'attempt-001/candidate-publication-safety-format.json'
+        self.assertTrue(json.loads(original.read_text())['decision_requests'])
+        self.assertEqual(json.loads(clarified.read_text())['decision_requests'],[])
+
+    def test_real_or_unresolved_publication_decision_never_becomes_approval(self):
+        for fault in ['publication_genuine','publication_still_pending']:
+            with self.subTest(fault=fault):
+                os.environ['FIXTURE_FAULT']=fault;d=self.delivery(fault);s=d.run()
+                self.assertNotEqual(s['status'],'ready_for_merge_approval')
+                self.assertFalse(self.cmd('git','ls-remote','origin','refs/heads/work'))
+                output=d.dir/'attempt-001/candidate-publication-safety-format.json'
+                if fault=='publication_genuine':self.assertFalse(output.exists())
+                else:self.assertTrue(json.loads(output.read_text())['decision_requests'])
+                # Preserve the first partial candidate, then prepare clean synthetic baseline.
+                self.cmd('git','reset','--hard','main')
+
     def test_w02_failed_check_drives_repair(self):
         os.environ['FIXTURE_FAULT']='check_repair'
-        s=self.delivery().run();self.assertEqual(s['status'],'ready_for_merge_approval')
+        s=self.delivery().run();self.assertEqual(s['status'],'ready_for_merge_approval',{'handoff':s.get('handoff'),'publication':s.get('publication_blocked_reason')})
         self.assertEqual(len(s['attempts']),2)
         self.assertIn('failed_checks',s['attempts'][0]['feedback'])
         self.assertTrue((self.base/'run/attempt-001/check-0.log').exists())
 
     def test_w03_independent_negative_review_drives_repair(self):
         os.environ['FIXTURE_FAULT']='review_repair'
-        s=self.delivery().run();self.assertEqual(s['status'],'ready_for_merge_approval')
+        s=self.delivery().run();self.assertEqual(s['status'],'ready_for_merge_approval',{'handoff':s.get('handoff'),'publication':s.get('publication_blocked_reason')})
         self.assertEqual(len(s['attempts']),2)
         self.assertIn('review',s['attempts'][0]['feedback'])
 

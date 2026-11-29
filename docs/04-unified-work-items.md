@@ -53,7 +53,32 @@ Generic jobs expose their verified report; a common generic merge helper and
 structured domain-specific comparison are deferred. No route automatically merges,
 applies graph candidates, selects the next goal or renews an exhausted experiment.
 
+## Allocation durability and controller updates
+
+Allocations are written exclusively under `.local/work-item-journal/` before the
+mutable `.local/work-items/` folder. Loss of the whole job folder or the run-store
+subtree cannot grant another allowance while that separate journal remains. Missing
+journals/partial legacy state require operator reconciliation; they are never
+silently adopted. This does not claim recovery after loss of all private evidence.
+The first pre-journal trial has an explicitly dated maintainer migration attestation.
+
+Read-only status may expose an unchanged completed candidate after a controller
+update, with retest disabled. Operator-only `revalidate --id ... --reference ...`
+requires unchanged policy/contracts/protected inputs, target content/commit and
+all recorded raw proof. It uses the current report/browser/CI validators, retains
+original authority and appends a separate certificate. It does not rerun live
+model/data evaluation, grant semantic acceptance, restart execution, replenish
+limits or authorize merge. Changed evidence or incomplete work cannot be certified.
+The web API cannot request revalidation. Source/controller changes after the
+certificate again disable retest. Operator references are local attestations,
+not authenticated human identities. Genuine budget extensions need actual owner
+approval and a separately bound grant; deleting records is not recovery.
+
 ## Operator use
+
+Single-experiment routes should pin `allowed_incident_ids`; changing an incident
+name then cannot allocate another grant. Reusable routes may omit it only under an
+owner policy authorizing distinct cases; per-job caps are not a global daily meter.
 
 Configure `projects/work-items.example.json` with existing clean candidate checkouts
 and real approved contracts. Reuse checkouts; no repository/worktree is created by
@@ -66,6 +91,7 @@ development/quality routes (the contract determines their work).
 python3 tools/workflow_jobs.py submit --policy projects/.local/work-items.json --request PRIVATE_REQUEST.json
 python3 tools/workflow_jobs.py run --id WORK_ITEM_SHA256
 python3 tools/workflow_jobs.py status --id WORK_ITEM_SHA256
+python3 tools/workflow_jobs.py revalidate --id WORK_ITEM_SHA256 --reference 'Actual operator proof verification'
 python3 tools/workflow_jobs.py retest --id WORK_ITEM_SHA256 --decision pass --reason 'What was actually checked'
 python3 tools/handoff_server.py --port 8788
 ```
@@ -141,6 +167,7 @@ Payload는 객체다. `answer`는 답변 검토 메모, `node`는
 python3 tools/workflow_jobs.py submit --policy projects/.local/work-items.json --request PRIVATE_REQUEST.json
 python3 tools/workflow_jobs.py run --id WORK_ITEM_SHA256
 python3 tools/workflow_jobs.py status --id WORK_ITEM_SHA256
+python3 tools/workflow_jobs.py revalidate --id WORK_ITEM_SHA256 --reference 'Actual operator proof verification'
 python3 tools/workflow_jobs.py retest --id WORK_ITEM_SHA256 --decision pass --reason 'What was actually checked'
 python3 tools/handoff_server.py --port 8788
 ```
@@ -151,3 +178,23 @@ python3 tools/handoff_server.py --port 8788
 결과로 바꾸지 않는다. 작업자·브라우저·모델·CI 실행 조건 실패는 미완료다.
 통합 고정 사례는 연결을 검증하며 일반적인 의미 품질을 입증하지 않는다. 실제 파일럿
 결과는 구현 기록에 별도로 남긴다.
+
+## 할당 영속성과 실행기 갱신
+
+변경 가능한 `.local/work-items/` 폴더보다 먼저 `.local/work-item-journal/`에
+할당을 배타적으로 기록한다. 별도 원장이 남아 있다면 작업 폴더 전체나 실행 저장소
+하위 트리의 손실이 새 한도를 만들지 못한다. 원장이 없거나 과거 상태가 일부만 있으면
+운영자 확인이 필요하며 자동으로 받아들이지 않는다. 비공개 근거 전체가 유실된 경우의
+복구를 보장하지 않는다. 최초의 원장 도입 전 시험은 날짜가 있는 명시적 이전 확인 기록을 남겼다.
+
+실행기 갱신 후에도 읽기 전용 상태에서 변경 없는 완료 후보를 보여주되 휴먼 테스트는
+비활성화한다. 운영자 전용 `revalidate --id ... --reference ...`는 정책·계약·보호 입력,
+대상 내용·커밋, 원시 근거 전체가 같아야 한다. 현재의 보고서·브라우저·CI 검증기를 사용하고
+원래 권한 기록을 유지하며 별도 확인서를 추가한다. 실제 모델·데이터 평가 재실행,
+의미적 수락, 작업 재시작, 한도 보충, 병합 승인은 하지 않는다. 근거가 바뀌거나 미완료인
+작업은 인증하지 못한다. 웹 API는 재확인을 요청할 수 없다. 확인서 이후 소스·실행기가
+다시 바뀌면 휴먼 테스트를 다시 비활성화한다. 운영자 참조는 로컬 확인 기록이며 인증된
+사람의 신원이 아니다. 실제 한도 연장은 사용자 승인과 별도 연결된 허가가 필요하며 기록
+삭제는 복구가 아니다.
+
+단일 실험 경로는 `allowed_incident_ids`를 고정해 문제 이름을 바꿔 새 한도를 만들지 못하게 한다. 서로 다른 사례를 승인하는 사용자 정책 아래에서만 재사용 경로가 이 항목을 생략할 수 있다. 작업별 한도는 전역 일일 사용량 계측이 아니다.

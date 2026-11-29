@@ -540,6 +540,27 @@ answer policy/deadline. No new checkout, scheduler, automatic merge or old-budge
 renewal. See [unified design](docs/04-unified-work-items.md). Implementation and actual live-pilot acceptance
 are separate; final validation is recorded in private revision-bound evidence.
 
+## Unified trial hardening — 2026-11-29
+
+The first real CoRA documentation trial used two automatic repair cycles. Independent
+review found embedded current check outcomes and an inaccurate explanation of the
+configured automatic external investigation; the worker corrected both. Its next
+publication audit was positive but placed existing authorization/withheld merge
+boundaries in `decision_requests`, so the trial stopped incomplete. Original outputs
+and consumed limits remain preserved; no semantic acceptance or merge is claimed.
+
+Publication review now requests one bounded format clarification for contradictory
+positive metadata. It never clears decisions itself or retries a genuine negative
+safety verdict. Accepted semantic-review receipts track the actual raw result file,
+including a format clarification. A separate durable allocation journal prevents
+whole-run-folder loss from creating another allowance. Explicit operator-only
+`revalidate` rechecks a completed candidate's original proof after controller-only
+updates; it cannot resume a worker, change contracts/budgets or approve merge.
+The first allocation was captured before upgrading, with a dated maintainer
+migration attestation, not a claim of original journal creation. See [design](docs/04-unified-work-items.md).
+Final corrected-source tests, review and any newly authorized trial are recorded
+separately; the first failed trial is never relabeled successful.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1029,3 +1050,20 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 경로도 원래 답변 정책·마감을 보존한다. 새 작업 폴더·스케줄러·자동 병합·과거 한도
 갱신은 추가하지 않는다. [통합 설계](docs/04-unified-work-items.md)를 따른다. 구현과 실제 파일럿 수용을 구분하며
 최종 검증은 비공개 버전 연결 근거에 기록한다.
+
+## 통합 시험 보강 — 2026-11-29
+
+최초 실제 CoRA 문서 시험은 자동 수정 두 회를 사용했다. 독립 검토가 문서 안의 현재
+검사 결과와 설정 시 자동 외부 조사가 시작되는 동작의 설명 오류를 발견해 작업자가
+둘 다 수정했다. 다음 게시 검토는 긍정이었으나 기존 게시 권한·병합 보류를
+`decision_requests`에 넣어 미완료로 중단됐다. 원래 결과와 소진 한도를 보존하며
+의미적 수락이나 병합을 주장하지 않는다.
+
+게시 검토는 긍정 결과의 모순된 메타정보에 대해 한 번만 한도 안에서 형식을 재확인한다.
+결정 배열을 직접 비우거나 진짜 부정 안전성 판정을 재시도하지 않는다. 수락한 의미 검토는
+형식 재확인을 포함해 실제 원시 결과 파일을 가리킨다. 실행 폴더 밖의 영속 할당 원장으로
+폴더 전체 손실이 새 한도를 만들지 못하게 한다. 운영자 전용 `revalidate`는 실행기만
+바뀐 후 완료한 후보의 원래 근거를 다시 대조하며 작업 재시작·계약/한도 변경·병합 승인은
+하지 않는다. 최초 할당은 업그레이드 전에 날짜가 있는 유지보수 담당자의 이전 확인 기록으로
+보존했으며 원래부터 원장이 있었다고 주장하지 않는다. [설계](docs/04-unified-work-items.md)를 따른다. 보강 소스의
+검사·검토·새 승인 시험은 별도 기록하며 최초 실패를 성공으로 바꾸지 않는다.

@@ -18,6 +18,9 @@ from review_intake import strict_read as read, durable as save, canonical, contr
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINES = {'delivery', 'quality_delivery', 'answer', 'node'}
+ALLOCATION_FIELDS = ('id','policy','route','engine','request_sha256','authority','target','baseline_head',
+                     'baseline_branch','baseline_digest','created_at','created_monotonic','deadline',
+                     'deadline_monotonic','boot_reference','max_cycles')
 FINAL = {'awaiting_human_retest', 'awaiting_owner_review', 'decision_required',
          'budget_exhausted', 'needs_context', 'no_repair_needed', 'interrupted'}
 
@@ -83,18 +86,40 @@ def location(key):
     return private(ROOT / '.local/work-items' / key)
 
 
+def allocation_path(key):
+    location(key)  # Validate identity before constructing the separate journal path.
+    return private(ROOT/'.local/work-item-journal'/(key+'.json'))
+
+
+def check_allocation(state):
+    path=allocation_path(state['id'])
+    if not path.exists():raise ValueError('Allocation journal missing; explicit operator reconciliation required, no adoption')
+    record=read(path)
+    if record.get('schema_version')!=1 or record.get('identity')!={k:state[k] for k in ALLOCATION_FIELDS}:
+        raise ValueError('Original allocation identity/deadline changed; no renewal')
+    return path
+
+
 def submit(policy, request, *, deadline=None):
     if not isinstance(request,dict) or set(request) != {'incidentId','route','summary','payload'}:raise ValueError('Incident, route, summary and payload only')
     if not isinstance(request['incidentId'],str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}', request['incidentId']):raise ValueError('Stable incident ID required')
     if not isinstance(request['summary'],str) or not 1 <= len(request['summary'].strip()) <= 8000 or not isinstance(request['payload'],dict):raise ValueError('Bounded summary and object payload required')
     path,route,target,authority = configuration(policy, request['route'])
+    allowed=route.get('allowed_incident_ids')
+    if allowed is not None:
+        if not isinstance(allowed,list) or not allowed or any(not isinstance(v,str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}',v) for v in allowed):raise ValueError('Explicit incident allowlist required')
+        if request['incidentId'] not in allowed:raise ValueError('Incident is not approved by this fixed grant')
     key = sha({'policy':str(path),'incident':request['incidentId']});folder = location(key)
     folder.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
-    with lock(folder.parent/'intake.lock'):
-        if folder.exists():
+    allocation=allocation_path(key);allocation.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
+    with lock(allocation.parent/'intake.lock'):
+        if allocation.exists():
+            if not (folder/'state.json').is_file():raise ValueError('Allocated work-item state missing; no new allowance')
             state = read(folder/'state.json')
+            check_allocation(state)
             if state['request_sha256'] != sha(request) or state['authority'] != authority:raise ValueError('Existing incident changed; no duplicate or new allowance')
             return status(key)
+        if folder.exists():raise ValueError('Unjournaled/partial state exists; operator reconciliation required')
         if git(target,'status','--porcelain'):raise ValueError('Clean reusable candidate checkout required')
         now,mono = time.time(),time.monotonic()
         allowance=min(route['total_seconds'],deadline-now) if deadline is not None else route['total_seconds']
@@ -106,15 +131,18 @@ def submit(policy, request, *, deadline=None):
                  'deadline':now+allowance,'deadline_monotonic':mono+allowance,
                  'boot_reference':now-mono,'max_cycles':route['max_cycles'],'status':'queued','history':[],
                  'merge_authorized':False,'production_apply_authorized':False}
+        save(allocation,{'schema_version':1,'identity':{k:state[k] for k in ALLOCATION_FIELDS},'provenance':{'kind':'original_allocation'}},exclusive=True)
         folder.mkdir(mode=0o700);save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
         return state
 
 
-def load(key):
+def load(key, *, allow_controller_change=False):
     folder=location(key);state=read(folder/'state.json');request=read(folder/'request.json')
     if state['id']!=key or sha(request)!=state['request_sha256']:raise ValueError('Original request evidence changed')
+    check_allocation(state)
     _,route,target,authority=configuration(state['policy'],state['route'])
-    if authority!=state['authority'] or str(target)!=state['target']:raise ValueError('Approved authority changed; evidence requires revalidation')
+    changed=authority['controller']!=state['authority']['controller']
+    if authority['files']!=state['authority']['files'] or (changed and not allow_controller_change) or str(target)!=state['target']:raise ValueError('Approved authority changed; evidence requires revalidation')
     return folder,state,request,route,target
 
 
@@ -145,7 +173,7 @@ def evidence(folder,state,files):
 
 
 def status(key):
-    folder,state,request,route,target=load(key)
+    folder,state,request,route,target=load(key,allow_controller_change=True)
     for name,expected in state.get('proof',{}).items():
         p=Path(name)
         if p.is_symlink():raise ValueError('Symlink proof refused')
@@ -153,13 +181,65 @@ def status(key):
     if state['status'] in {'awaiting_human_retest','awaiting_owner_review'} and manifest(target)['digest']!=state.get('candidate_digest'):
         raise ValueError('Candidate source changed; revalidation required')
     if state['status']=='awaiting_human_retest' and (not state.get('source_sha') or git(target,'rev-parse','HEAD')!=state['source_sha']):raise ValueError('Candidate commit changed; revalidation required')
-    result=dict(state);result['summary']=request['summary'];result['canRetest']=state['status']=='awaiting_human_retest'
+    current=manifest(ROOT)['digest']
+    changed=current!=state['authority']['controller']
+    certificate=folder/'controller-revalidation.json'
+    attestation=read(certificate) if certificate.exists() else {}
+    validated=(attestation.get('binding')==revalidation_binding(folder,state,current))
+    result=dict(state);result['summary']=request['summary'];result['controllerRevalidationRequired']=changed and not validated
+    result['canRetest']=state['status']=='awaiting_human_retest' and (not changed or validated)
+    if changed and not validated:
+        warning=('Controller changed; explicit read-only proof revalidation required. No worker or budget restart. / 실행기 변경·근거 재확인 필요·작업/한도 재시작 없음'
+                 if state['status']=='awaiting_human_retest' else 'Controller changed; preserved incomplete history cannot restart from notes. / 실행기 변경·미완료 이력 보존·메모로 재시작 불가')
+        result['reason']=((state.get('reason') or '')+' '+warning).strip()
+    if validated:result['controller_revalidation']=attestation
     note=folder/'retest.json'
     if note.exists():result['retest']=read(note)
     # Live engine phase is informational, never acceptance or dispatch authority.
     engine=folder/'delivery/state.json'
     if state['status'] in {'running','quality_improving','delivering'} and engine.exists():result['engine_phase']=read(engine).get('status')
     return result
+
+
+def revalidation_binding(folder,state,current):
+    return {'controller':current,'original_authority':sha(state['authority']),
+            'state_sha256':hashlib.sha256((folder/'state.json').read_bytes()).hexdigest(),
+            'allocation_sha256':hashlib.sha256(check_allocation(state).read_bytes()).hexdigest(),
+            'proof_sha256':sha(state.get('proof',{})),'source_sha':state.get('source_sha'),
+            'request_sha256':state['request_sha256'],'candidate_digest':state.get('candidate_digest')}
+
+
+def revalidate(key,reference):
+    """Operator-only read-only candidate recertification. No engine/allowance changes."""
+    if not isinstance(reference,str) or not 1<=len(reference.strip())<=8000:raise ValueError('Actual operator verification reference required')
+    folder=location(key)
+    with lock(folder/'note.lock'):
+        folder,state,_,_,target=load(key,allow_controller_change=True)
+        if state['status']!='awaiting_human_retest' or not state.get('report'):raise ValueError('Only completed code-delivery proof can be revalidated; no execution recovery')
+        current=manifest(ROOT)['digest'];observed=status(key)  # Rechecks every pinned artifact, content and commit.
+        import delivery_handoff as h
+        report_path=private(state['report']);report=read(report_path)
+        if not h.ready(report) or report.get('source_sha')!=state['source_sha'] or report.get('reviewed_digest')!=state['candidate_digest']:
+            raise ValueError('Candidate report binding differs')
+        required=[report_path,*h.validate_report(report_path,report)]
+        if state.get('handoff_id'):
+            packet_path=private(ROOT/'.local/handoffs'/(state['handoff_id']+'.json'));packet=h.verify(packet_path)
+            if packet.get('historical_only'):raise ValueError('Historical comparison cannot become a current candidate')
+            required += [packet_path,*map(Path,packet['artifacts'])]
+        if any(str(p.resolve()) not in state['proof'] for p in required):raise ValueError('Required raw proof is not in the original recorded file set')
+        binding=revalidation_binding(folder,state,current)
+        if observed.get('controller_revalidation',{}).get('binding')==binding:return observed['controller_revalidation']
+        if manifest(ROOT)['digest']!=current or manifest(target)['digest']!=state['candidate_digest'] or git(target,'rev-parse','HEAD')!=state['source_sha']:
+            raise ValueError('Inputs moved during proof revalidation')
+        # Repeat raw-proof validation after the review window before writing a receipt.
+        status(key)
+        if revalidation_binding(folder,state,current)!=binding:raise ValueError('Original state/proof changed during revalidation')
+        receipt={'schema_version':1,'work_item':key,'binding':binding,'reference':reference.strip(),
+                 'at':time.time(),'execution_authorized':False,'merge_authorized':False,
+                 'meaning':'Existing captured proof rechecked; no live model/data replay or semantic approval'}
+        history=folder/'revalidations';history.mkdir(exist_ok=True)
+        save(history/(sha(receipt)+'.json'),receipt,exclusive=True);save(folder/'controller-revalidation.json',receipt)
+        return receipt
 
 
 def retest(key,decision,reason):
@@ -169,7 +249,7 @@ def retest(key,decision,reason):
         state=status(key)
         if not state['canRetest']:raise ValueError('No verified current candidate to retest')
         note={'work_item':key,'decision':decision,'reason':reason.strip(),'candidate_digest':state['candidate_digest'],
-              'source_sha':state.get('source_sha'),'at':time.time(),'merge_authorized':False}
+              'source_sha':state.get('source_sha'),'controller_digest':manifest(ROOT)['digest'],'at':time.time(),'merge_authorized':False}
         history=folder/'notes';history.mkdir(exist_ok=True);save(history/(str(time.time_ns())+'.json'),note,exclusive=True);save(folder/'retest.json',note)
         return note
 
@@ -177,6 +257,8 @@ def retest(key,decision,reason):
 def run(key):
     folder=location(key)
     with lock(folder/'dispatch.lock'):
+        recorded=read(folder/'state.json')
+        if recorded.get('status') in FINAL:return status(key)
         folder,state,request,route,target=load(key)
         if state['status']!='queued':
             if state['status'] not in FINAL:
@@ -206,9 +288,10 @@ def cli():
     a=s.add_parser('submit');a.add_argument('--policy',required=True);a.add_argument('--request',required=True)
     for name in ['run','status']:
         a=s.add_parser(name);a.add_argument('--id',required=True)
+    a=s.add_parser('revalidate');a.add_argument('--id',required=True);a.add_argument('--reference',required=True)
     a=s.add_parser('retest');a.add_argument('--id',required=True);a.add_argument('--decision',required=True);a.add_argument('--reason',required=True)
     a=p.parse_args()
-    value=submit(a.policy,read(a.request)) if a.action=='submit' else retest(a.id,a.decision,a.reason) if a.action=='retest' else run(a.id) if a.action=='run' else status(a.id)
+    value=submit(a.policy,read(a.request)) if a.action=='submit' else revalidate(a.id,a.reference) if a.action=='revalidate' else retest(a.id,a.decision,a.reason) if a.action=='retest' else run(a.id) if a.action=='run' else status(a.id)
     print(json.dumps(value,ensure_ascii=False,indent=2))
 
 if __name__=='__main__':cli()

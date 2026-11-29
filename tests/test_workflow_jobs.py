@@ -52,6 +52,13 @@ class WorkItems(unittest.TestCase):
         out=self.process(self.submit()['id']);self.assertEqual(out['status'],'awaiting_human_retest',out.get('reason'))
         d=j.read(Path(out['engine_state']));self.assertEqual(d['budget']['cycles'],2)
 
+    def test_single_grant_incident_allowlist_prevents_new_id_budget(self):
+        self.cfg['routes']['task']['allowed_incident_ids']=['one'];self.policy.write_text(json.dumps(self.cfg))
+        original=self.submit();self.request['incidentId']='two'
+        with self.assertRaisesRegex(ValueError,'not approved'):self.submit()
+        self.assertEqual(len(list((self.root/'.local/work-item-journal').glob('*.json'))),1)
+        self.assertEqual(j.status(original['id'])['deadline'],original['deadline'])
+
     def test_changed_request_route_or_authority_cannot_renew(self):
         s=self.submit();self.request['summary']='Changed request'
         with self.assertRaisesRegex(ValueError,'Existing incident changed'):self.submit()
@@ -105,7 +112,43 @@ class WorkItems(unittest.TestCase):
 
     def test_missing_state_cannot_recreate_incident(self):
         s=self.submit();(j.location(s['id'])/'state.json').unlink()
-        with self.assertRaises(OSError):self.submit()
+        with self.assertRaisesRegex(ValueError,'state missing'):self.submit()
+
+    def test_deleted_whole_work_item_cannot_allocate_again(self):
+        state=self.submit();key=state['id'];shutil.rmtree(j.location(key))
+        with self.assertRaisesRegex(ValueError,'state missing'):self.submit()
+        self.assertEqual(j.read(j.allocation_path(key))['identity']['deadline'],state['deadline'])
+
+    def test_deleted_entire_run_store_keeps_external_allocation(self):
+        state=self.submit();shutil.rmtree(j.location(state['id']).parent)
+        with self.assertRaisesRegex(ValueError,'state missing'):self.submit()
+
+    def test_journal_refuses_changed_deadline(self):
+        state=self.submit();state['deadline']+=1;j.save(j.location(state['id'])/'state.json',state)
+        with self.assertRaisesRegex(ValueError,'allocation identity'):j.status(state['id'])
+
+    def test_audited_controller_upgrade_revalidates_proof_without_execution(self):
+        key=self.submit()['id'];result=self.process(key);deadline=result['deadline']
+        (self.root/'upgrade.py').write_text('# synthetic audited controller upgrade')
+        self.assertFalse(j.status(key)['canRetest']);self.assertTrue(j.status(key)['controllerRevalidationRequired'])
+        with self.assertRaises(ValueError):j.retest(key,'pass','Cannot bypass revalidation')
+        with patch('workflow_jobs.execute',side_effect=AssertionError('must not restart')):
+            self.assertEqual(j.run(key)['deadline'],deadline)
+            receipt=j.revalidate(key,'Synthetic operator verification; no new allowance')
+        self.assertFalse(receipt['execution_authorized']);self.assertFalse(receipt['merge_authorized'])
+        self.assertTrue(j.status(key)['canRetest']);self.assertEqual(j.status(key)['deadline'],deadline)
+        self.assertEqual(j.revalidate(key,'Repeated verification'),receipt)
+        self.assertEqual(j.retest(key,'hold','Synthetic note after revalidation')['source_sha'],result['source_sha'])
+
+    def test_upgrade_cannot_revalidate_drifted_proof_or_running_work(self):
+        key=self.submit()['id'];(self.root/'upgrade.py').write_text('# new controller')
+        with self.assertRaisesRegex(ValueError,'Only completed'):j.revalidate(key,'No execution recovery')
+        with self.assertRaises(ValueError):j.run(key)
+
+    def test_format_clarified_semantic_review_is_the_bound_raw_receipt(self):
+        os.environ['FIXTURE_FAULT']='format_review';out=self.process(self.submit()['id'])
+        self.assertEqual(out['status'],'awaiting_human_retest',out.get('reason'))
+        self.assertTrue(any(Path(p).name=='review-format.json' for p in out['proof']))
 
     def test_quality_delivery_reuses_cycles_and_verifies_candidate(self):
         # The real quality protocol has its own subprocess/evidence tests. This test
