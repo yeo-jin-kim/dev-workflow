@@ -81,6 +81,9 @@ def make_server(folder,port=0,queue=None):
                 self.guard();route=urlsplit(self.path).path
                 if route=='/':self.send(200,Path(__file__).with_name('handoff_console.html').read_bytes(),'text/html; charset=utf-8');return
                 if route=='/api/session':self.send(200,{'token':token});return
+                if route=='/api/notifications':
+                    notifications=h.ROOT/'.local/notifications'
+                    self.send(200,sorted([h.read(p) for p in notifications.glob('*.json') if re.fullmatch('[a-f0-9]{64}',p.stem)],key=lambda v:v['at'],reverse=True)[:100]);return
                 packets=[]
                 for p in folder.glob('*.json'):
                     if not re.fullmatch('[a-f0-9]{64}',p.stem):continue

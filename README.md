@@ -579,6 +579,12 @@ Browser policy may declare `validator_outputs` as exact relative paths. Outputs 
 
 The console separates passed, failed and missing checks and shows base/candidate revisions, change summary, code comparison and explicit coverage limits. Browser notes carry the exact displayed report binding; stale or missing bindings are rejected. Draft text is retained across background refresh. Notes remain revision-bound observations, not execution, budget or merge authority. Existing answer before/after panels remain available.
 
+## Bounded resident execution and local notifications
+
+`python tools/resident_runner.py run --config projects/.local/resident.json` polls only an explicit list of already allocated, approved work-item IDs. `--once` performs one poll; `stop` writes a durable stop marker. A separate immutable lifetime journal prevents restart or lost mutable state from renewing the service allowance. Changed authority stops execution; ambiguous dispatches never replay. Each job must finish within both its own original deadline and the resident lifetime. The disabled `projects/resident.example.json` grants nothing.
+
+Deduplicated completion/failure/decision events are saved privately in `.local/notifications` and displayed in the authenticated review console. There is no email transmission, OS notification installation, autostart service or automatic grant creation. Unchanged status remains quiet. Production scheduling requires an explicit enabled configuration of actual approved work; old stopped pilots are not adopted.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1101,3 +1107,9 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 휴먼 검토 표시
 
 검토 화면은 통과·실패·미확인 검사를 구분하고 기준/후보 버전·변경 요약·코드 비교·검증 범위의 한계를 표시한다. 브라우저 기록은 화면에 표시된 정확한 보고서 식별 정보를 전달하며 오래되거나 없는 식별 정보는 거절한다. 작성 중인 내용은 백그라운드 갱신 시 보존한다. 기록은 해당 버전의 관찰이며 실행·한도·병합 권한이 아니다. 기존 답변 전후 비교도 유지한다.
+
+## 제한된 상주 실행과 로컬 알림
+
+`python tools/resident_runner.py run --config projects/.local/resident.json`은 이미 할당·승인된 작업 ID의 명시적 목록만 확인한다. `--once`는 한 번 확인하며 `stop`은 영속 중지 표시를 기록한다. 별도 불변 실행 시간 원장으로 재시작이나 가변 상태 손실이 서비스 한도를 갱신하지 못하게 한다. 권한 변경 시 중단하며 모호한 실행은 반복하지 않는다. 각 작업은 원래 마감과 상주 실행 마감 안에 끝나야 한다. 비활성 `projects/resident.example.json`은 권한을 부여하지 않는다.
+
+완료·실패·판단 대기 이벤트는 중복 없이 `.local/notifications`에 비공개 저장하고 인증된 검토 화면에 표시한다. 이메일 전송·운영체제 알림 설치·자동 시작 서비스·자동 승인 생성은 포함하지 않는다. 상태가 같으면 조용히 유지한다. 실제 운영에는 승인된 작업을 지정한 활성 설정이 필요하며 기존 중단 파일럿을 가져와 실행하지 않는다.

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "approved-resident-example",
+  "enabled": false,
+  "authorization_reference": "",
+  "total_seconds": 3600,
+  "poll_seconds": 3,
+  "work_items": []
+}
