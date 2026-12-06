@@ -1149,6 +1149,12 @@ Deduplicated completion/failure/decision events are saved privately in `.local/n
 
 Completed sequence tasks now re-enter the work-item proof validator before advancement; required current human notes cannot be deleted or replaced by stale passes. Sequence-level decisions need explicit operator reconciliation, never an implicit retry. Resident errors preserve keyed immutable history and detailed service stop reasons. Fresh browser evidence binds every directory/file entry and permissions, rejecting symlinks and special entries; validator output receipts bind output metadata separately. Earlier evidence is not upgraded to a stronger tree guarantee. Synthetic integration tests exercise these failure paths; real CoRA acceptance remains separate.
 
+## Review material delivery — 2026-12-06
+
+Implemented grouped navigation and inline committed before/candidate diffs. Only full commit IDs and fixed read-only Git arguments are used; external diff/text converters are disabled. Dirty working files are never read as candidate content. Output and execution time are bounded, unavailable/truncated comparisons are explicit, and all source text uses textContent. Acceptance still requires existing current-proof checks. Historical failures are not approvals. Focused tests cover actual Git revisions, dirty-file exclusion, invalid revisions, document/runtime classification and stale acceptance notes. Full UI and independent review results are recorded separately after execution; no CoRA semantic behavior is claimed by these checks.
+
+The inline patch uses the verified task baseline when available, so inherited branch changes do not obscure this task. The separate comparison link retains the full merge-base scope.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2113,3 +2119,9 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 독립 검토에 따른 보강
 
 완료한 순서 작업도 다음 진행 전에 작업 근거 검증기를 다시 통과해야 한다. 필수 현재 휴먼 기록을 삭제하거나 오래된 통과 기록으로 바꿔 진행할 수 없다. 순서 수준의 판단 대기에는 운영자의 명시적 재확인이 필요하며 조용히 재시도하지 않는다. 상주 실행 오류는 작업별 불변 이력과 상세 서비스 종료 이유로 보존한다. 새 브라우저 근거는 모든 폴더·파일 항목과 권한을 연결하며 심볼릭 링크·특수 항목을 거절한다. 검증 결과 기록은 출력 메타데이터를 별도로 연결한다. 과거 근거를 더 강한 폴더 구조 보장으로 올려 해석하지 않는다. 합성 통합 검사로 이 실패 경로들을 확인하며 실제 CoRA 수락은 별도다.
+
+## 검토 자료 전달 — 2026-12-06
+
+목록 분류와 커밋 기준 이전/후보 변경 내용의 화면 표시를 구현했다. 완전한 커밋 ID와 고정된 읽기 전용 Git 인자만 사용하며 외부 diff·텍스트 변환기를 비활성화한다. 작업 중 파일은 후보 내용으로 읽지 않는다. 출력과 실행 시간을 제한하고 조회 불가·잘림을 명시하며 원문은 textContent로 표시한다. 수락은 기존 현재 근거 검사를 계속 요구한다. 과거 실패는 승인 대상이 아니다. 집중 검사는 실제 Git 버전·미커밋 파일 제외·잘못된 버전·문서/구현 분류·오래된 수락 메모를 확인한다. 전체 UI와 독립 검토 결과는 실행 후 별도 기록하며 이 검사로 CoRA 의미 동작을 입증하지 않는다.
+
+인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.

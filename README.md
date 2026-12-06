@@ -593,6 +593,12 @@ Deduplicated completion/failure/decision events are saved privately in `.local/n
 
 Completed sequence tasks now re-enter the work-item proof validator before advancement; required current human notes cannot be deleted or replaced by stale passes. Sequence-level decisions need explicit operator reconciliation, never an implicit retry. Resident errors preserve keyed immutable history and detailed service stop reasons. Fresh browser evidence binds every directory/file entry and permissions, rejecting symlinks and special entries; validator output receipts bind output metadata separately. Earlier evidence is not upgraded to a stronger tree guarantee. Synthetic integration tests exercise these failure paths; real CoRA acceptance remains separate.
 
+## Review materials — 2026-12-06
+
+The local review console separates current candidates, reviewed candidates, active work and incomplete/history records. It displays the exact committed patch before validation metadata, with distinct document/runtime review questions. Text is inert; previews are capped at 80,000 bytes with an explicit truncation warning. This display does not change proof, notes, execution or merge authority.
+
+The inline patch uses the verified task baseline when available, so inherited branch changes do not obscure this task. The separate comparison link retains the full merge-base scope.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1129,3 +1135,9 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 독립 검토에 따른 보강
 
 완료한 순서 작업도 다음 진행 전에 작업 근거 검증기를 다시 통과해야 한다. 필수 현재 휴먼 기록을 삭제하거나 오래된 통과 기록으로 바꿔 진행할 수 없다. 순서 수준의 판단 대기에는 운영자의 명시적 재확인이 필요하며 조용히 재시도하지 않는다. 상주 실행 오류는 작업별 불변 이력과 상세 서비스 종료 이유로 보존한다. 새 브라우저 근거는 모든 폴더·파일 항목과 권한을 연결하며 심볼릭 링크·특수 항목을 거절한다. 검증 결과 기록은 출력 메타데이터를 별도로 연결한다. 과거 근거를 더 강한 폴더 구조 보장으로 올려 해석하지 않는다. 합성 통합 검사로 이 실패 경로들을 확인하며 실제 CoRA 수락은 별도다.
+
+## 검토 자료 — 2026-12-06
+
+로컬 검토 화면은 현재 후보·검토 완료 후보·진행 중·미완료/이력을 구분한다. 검증 메타데이터 앞에 정확한 커밋 간 변경 내용을 표시하고 문서/구현에 맞는 검토 질문을 제공한다. 본문은 실행하지 않으며 미리보기는 80,000바이트로 제한하고 잘림을 명시한다. 표시 변경은 근거·메모·실행·병합 권한을 변경하지 않는다.
+
+인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.

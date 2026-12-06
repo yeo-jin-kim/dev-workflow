@@ -8,13 +8,15 @@ import re
 import secrets
 from urllib.parse import urlsplit
 import delivery_handoff as h
-from review_presentation import present
+from review_presentation import present, category
 
 
 def item(folder, key):
     if not re.fullmatch('[a-f0-9]{64}',key):raise ValueError('Invalid item ID.')
     path=folder/(key+'.json');packet=h.verify(path);report=packet['report']
-    result={'id':key,'query':packet['review']['request']['query'],'reason':packet['review']['review']['reason'],
+    state_path=h.private(Path(packet['report_path']).parent.parent/'state.json')
+    delivery_state=h.read(state_path) if state_path.exists() else {}
+    result={'target':delivery_state.get('target'),'baseline_head':delivery_state.get('baseline_head'),'id':key,'query':packet['review']['request']['query'],'reason':packet['review']['review']['reason'],
             'status':'awaiting_human_retest','before':packet['review']['response'],
             'after':packet['candidate']['response'],'report':report,'canRetest':True,'regressions':packet.get('regressions',[]),'binding':{'sourceSha':report['source_sha'],'snapshotSha':packet['candidate']['snapshot_sha256'],'graphContentSha':packet['candidate'].get('graph_content_sha256')}}
     if packet.get('historical_only'):
@@ -103,7 +105,7 @@ def make_server(folder,port=0,queue=None):
                         except (ValueError,OSError,KeyError) as error:
                             entries.append({'id':directory.name,'query':'Work item requires revalidation / 작업 재검증 필요','kind':'work_item','status':'decision_required','reason':str(error),'canRetest':False})
 
-                if route=='/api/items':self.send(200,[{k:v[k] for k in ('id','query','status')} for v in entries]);return
+                if route=='/api/items':self.send(200,[dict({k:v[k] for k in ('id','query','status')}, reviewCategory=category(v)) for v in entries]);return
                 if route.startswith('/api/items/'):
                     value=next((v for v in entries if v['id']==route.removeprefix('/api/items/')),None)
                     if value is not None:self.send(200,present(value));return

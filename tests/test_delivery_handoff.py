@@ -55,6 +55,15 @@ class HandoffTests(unittest.TestCase):
         approval=h.authorize(self.packet,self.repo,'Explicit synthetic fixture owner approval',checks)
         return h.merge(self.packet,self.repo,approval)
     def accept(self):h.retest(self.packet,'pass','Verified original question and owner evidence.')
+    def test_standard_handoff_exposes_committed_materials(self):
+        from review_presentation import present
+        value=present(web.item(self.folder,self.packet.stem))
+        self.assertTrue(value['materials']['available'])
+        self.assertIn('-before',value['materials']['patch'])
+        self.assertIn('+after',value['materials']['patch'])
+        self.accept()
+        self.assertEqual(present(web.item(self.folder,self.packet.stem))['reviewCategory'],'reviewed')
+
     def test_registration_is_immutable_and_rejects_stale_evidence(self):
         self.assertEqual(self.packet,h.register(self.report_path,self.review_path,self.observation_path,self.folder))
         self.observed['response']['answer']['summary']='changed';h.save(self.observation_path,self.observed)

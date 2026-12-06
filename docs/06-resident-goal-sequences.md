@@ -74,6 +74,12 @@ Tests use synthetic engines for restart/ordering faults and do not claim a fresh
 CoRA semantic trial. Existing stopped pilots and their exhausted repair grants are
 preserved. Real operation requires a concrete enabled owner-approved plan.
 
+## Human review presentation — 2026-12-06
+
+The console now shows actual committed changes and task-type review questions before technical evidence. Current review, current revision-bound reviewed candidates, active work and incomplete/history records are distinct. Navigation classification grants no authority. Missing or truncated material requires further inspection; passing automated gates alone is not human acceptance. Controller changes still invalidate prior authority until the supported read-only revalidation succeeds; sealed recovery records are never rewritten to keep a screen green.
+
+The inline patch uses the verified task baseline when available, so inherited branch changes do not obscure this task. The separate comparison link retains the full merge-base scope.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -134,3 +140,9 @@ preserved. Real operation requires a concrete enabled owner-approved plan.
 포그라운드 상주 실행이며 로그인 시 자동 시작은 설치하지 않는다. 재시작·순서 오류 검사는
 합성 실행기를 사용하며 새로운 CoRA 의미 검증 시험을 수행했다고 주장하지 않는다. 기존
 중단 파일럿과 소진된 수정 승인은 보존한다. 실제 운영에는 구체적인 활성 사용자 승인 계획이 필요하다.
+
+## 휴먼 검토 표시 — 2026-12-06
+
+화면은 기술 근거보다 실제 커밋 변경과 작업 유형에 맞는 검토 질문을 먼저 보여준다. 현재 검토 후보·현재 버전에 연결된 검토 완료 후보·진행 중·미완료/이력을 구분한다. 목록 분류는 권한을 부여하지 않는다. 자료 누락·잘림은 추가 확인이 필요하며 자동 검사 통과만으로 휴먼 수락이 되지 않는다. 실행기 변경 시 지원되는 읽기 전용 재확인이 성공하기 전까지 기존 권한이 무효화되며 화면을 통과 상태로 유지하려고 봉인된 복구 기록을 다시 쓰지 않는다.
+
+인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.
