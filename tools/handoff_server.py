@@ -8,6 +8,7 @@ import re
 import secrets
 from urllib.parse import urlsplit
 import delivery_handoff as h
+from review_presentation import present
 
 
 def item(folder, key):
@@ -102,7 +103,7 @@ def make_server(folder,port=0,queue=None):
                 if route=='/api/items':self.send(200,[{k:v[k] for k in ('id','query','status')} for v in entries]);return
                 if route.startswith('/api/items/'):
                     value=next((v for v in entries if v['id']==route.removeprefix('/api/items/')),None)
-                    if value is not None:self.send(200,value);return
+                    if value is not None:self.send(200,present(value));return
                 raise ValueError('Unknown endpoint.')
             except PermissionError as e:self.send(403,{'error':str(e)})
             except (ValueError,OSError,KeyError,StopIteration) as e:self.send(409,{'error':str(e)})
@@ -116,7 +117,8 @@ def make_server(folder,port=0,queue=None):
                 data=json.loads(self.rfile.read(size));path=folder/(parts[3]+'.json')
                 if parts[4]=='retest':
                     import workflow_jobs as jobs
-                    value=jobs.retest(parts[3],data.get('decision'),data.get('reason')) if (jobs.ROOT/'.local/work-items'/parts[3]).is_dir() else h.retest(path,data.get('decision'),data.get('reason'))
+                    if not isinstance(data.get('binding'),dict) or not data['binding'].get('source_sha'):raise ValueError('Exact displayed revision binding required; refresh')
+                    value=jobs.retest(parts[3],data.get('decision'),data.get('reason'),data['binding']) if (jobs.ROOT/'.local/work-items'/parts[3]).is_dir() else h.retest(path,data.get('decision'),data.get('reason'),data['binding'])
                 else:
                     required,forbidden=data.get('required',[]),data.get('forbidden',[])
                     if not all(isinstance(v,list) and all(isinstance(x,str) for x in v) for v in (required,forbidden)):raise ValueError('Claim arrays required.')

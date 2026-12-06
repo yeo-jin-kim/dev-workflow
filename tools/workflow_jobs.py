@@ -253,12 +253,15 @@ def revalidate(key,reference):
         return receipt
 
 
-def retest(key,decision,reason):
+def retest(key,decision,reason,expected_binding=None):
     if decision not in {'pass','changes_requested','hold'} or not isinstance(reason,str) or not 1<=len(reason.strip())<=8000:raise ValueError('Explicit test decision and reason required')
     folder=location(key)
     with lock(folder/'note.lock'):
         state=status(key)
         if not state['canRetest']:raise ValueError('No verified current candidate to retest')
+        if expected_binding is not None:
+            from review_presentation import binding
+            if expected_binding != binding(read(private(state['report']))):raise ValueError('Reviewed revision changed; reload before saving')
         note={'work_item':key,'decision':decision,'reason':reason.strip(),'candidate_digest':state['candidate_digest'],
               'source_sha':state.get('source_sha'),'controller_digest':manifest(ROOT)['digest'],'at':time.time(),'merge_authorized':False}
         history=folder/'notes';history.mkdir(exist_ok=True);save(history/(str(time.time_ns())+'.json'),note,exclusive=True);save(folder/'retest.json',note)

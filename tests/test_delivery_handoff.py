@@ -143,7 +143,7 @@ class HandoffTests(unittest.TestCase):
         self.assertEqual(request('GET','/api/items')[0],403)
         self.assertEqual(request('GET','/api/items',headers=headers)[0],200)
         endpoint='/api/items/'+self.packet.stem
-        self.assertEqual(request('POST',endpoint+'/retest',{'decision':'pass','reason':'tested'},headers)[0],200)
+        self.assertEqual(request('POST',endpoint+'/retest',{'decision':'pass','reason':'tested','binding':web.present(web.item(self.folder,self.packet.stem))['reviewBinding']},headers)[0],200)
         self.assertEqual(request('POST',endpoint+'/merge',{},headers)[0],409)
         self.assertEqual(request('POST',endpoint+'/retest',{'decision':'pass','reason':'test'},{**headers,'Origin':'https://evil.test'})[0],403)
         self.assertEqual(request('GET','/api/session',headers={'Host':'evil.test'})[0],403)

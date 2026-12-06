@@ -153,12 +153,16 @@ def verify(path):
     return packet
 
 
-def retest(path, decision, reason):
+def retest(path, decision, reason, expected_binding=None):
     if decision not in {'pass', 'changes_requested', 'hold'} or not isinstance(reason, str) or not 1 <= len(reason.strip()) <= 8000:
         raise ValueError('Choose a decision and enter a reason (1–8000 characters).')
     path = private(path);packet = verify(path)
     if packet.get('historical_only'):raise ValueError('Historical comparison cannot authorize retest acceptance or merge.')
     with lock(path.with_suffix('.lock')):
+        packet = verify(path)
+        if expected_binding is not None:
+            from review_presentation import binding
+            if expected_binding != binding(packet['report']):raise ValueError('Reviewed revision changed; reload before saving')
         entry = {'handoff_id':packet['id'], 'source_sha':packet['report']['source_sha'],
                  'decision':decision, 'reason':reason, 'time':time.time(),
                  'authority':'Local human retest notes; separate operator merge authorization required.'}

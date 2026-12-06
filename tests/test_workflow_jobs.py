@@ -203,8 +203,9 @@ class WorkItems(unittest.TestCase):
             _,session=request('/api/session');token=session['token']
             code,items=request('/api/items',token=token);self.assertEqual(code,200);self.assertTrue(any(v['id']==key for v in items))
             code,item=request('/api/items/'+key,token=token);self.assertTrue(item['canRetest']);self.assertEqual(item['kind'],'work_item')
-            code,_=request('/api/items/'+key+'/retest',{'decision':'pass','reason':'Synthetic HTTP test'},token);self.assertEqual(code,200)
+            code,_=request('/api/items/'+key+'/retest',{'decision':'pass','reason':'Synthetic HTTP test','binding':item['reviewBinding']},token);self.assertEqual(code,200)
             self.assertFalse(j.status(key)['retest']['merge_authorized'])
+            code,_=request('/api/items/'+key+'/retest',{'decision':'pass','reason':'stale','binding':{**item['reviewBinding'],'source_sha':'old'}},token);self.assertEqual(code,409)
             code,_=request('/api/items/'+key+'/merge',{},token);self.assertEqual(code,409)
             code,_=request('/api/items/'+key+'/retest',{'decision':'pass','reason':'No token'});self.assertEqual(code,403)
         finally:server.shutdown();server.server_close();thread.join()
