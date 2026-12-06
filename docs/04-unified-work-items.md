@@ -106,6 +106,11 @@ real pilot outcomes are recorded separately in the implementation record.
 
 Publication path identity follow-up: the real pilot returned safe=true with absolute file paths. The controller incorrectly compared these with relative paths and stopped. Matching now accepts only the same exact repository-relative file identities, rejects outside/traversal/duplicate paths, and preserves raw review receipts. Focused validation is recorded externally; the live pilot remains unaccepted.
 
+
+## Review-only recovery
+
+Interrupted generic delivery reviews now have an operator-only review recovery path, separate from completed-proof `revalidate`. A fresh explicit owner grant permits review/CI/report validation only, with zero repair cycles and unchanged parent history. The original incident remains the UI entry. See [review-only recovery](05-review-only-recovery.md); other engines and automatic recovery remain deferred.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -203,3 +208,7 @@ python3 tools/handoff_server.py --port 8788
 단일 실험 경로는 `allowed_incident_ids`를 고정해 문제 이름을 바꿔 새 한도를 만들지 못하게 한다. 서로 다른 사례를 승인하는 사용자 정책 아래에서만 재사용 경로가 이 항목을 생략할 수 있다. 작업별 한도는 전역 일일 사용량 계측이 아니다.
 
 게시 경로 식별 보완: 실제 파일럿 검토는 safe=true와 절대 파일 경로를 반환했다. 컨트롤러가 상대경로와 잘못 비교해 중단했다. 이제 동일한 저장소 상대 파일 식별만 허용하고 외부·상위 이동·중복 경로를 거절하며 원본 검토 기록을 보존한다. 집중 검증은 외부에 기록하며 실제 파일럿은 아직 수락되지 않았다.
+
+## 검토 전용 복구
+
+중단된 일반 전달 검토에는 완료 근거의 `revalidate`와 별개인 운영자 전용 검토 복구 경로가 있다. 새 명시적 사용자 승인은 검토/CI/보고서 검증만 허용하고 수정 주기는 0이며 부모 이력을 유지한다. 원래 문제 항목이 화면 진입점이다. [검토 전용 복구](05-review-only-recovery.md)를 따르며 다른 엔진과 자동 복구는 보류다.

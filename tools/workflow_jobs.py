@@ -198,6 +198,17 @@ def status(key):
     # Live engine phase is informational, never acceptance or dispatch authority.
     engine=folder/'delivery/state.json'
     if state['status'] in {'running','quality_improving','delivering'} and engine.exists():result['engine_phase']=read(engine).get('status')
+    recovery_pointer=folder/'review-resume.json'
+    if recovery_pointer.exists():
+        import review_resume
+        recovered=review_resume.status(read(recovery_pointer)['id'])
+        result['original_status']=state['status'];result['review_recovery']=recovered
+        result['status']=recovered['status'] if recovered['status'] not in {'queued','running'} else 'review_resuming'
+        result['canRetest']=recovered['status']=='awaiting_human_retest'
+        result['reason']=recovered.get('reason','Review-only recovery; original history preserved / 검토만 재개·기존 이력 보존')
+        if result['canRetest']:
+            result.update(report=recovered['report'],source_sha=recovered['source_sha'],
+                          candidate_digest=recovered['candidate_digest'],controllerRevalidationRequired=False)
     return result
 
 
@@ -289,8 +300,14 @@ def cli():
     for name in ['run','status']:
         a=s.add_parser(name);a.add_argument('--id',required=True)
     a=s.add_parser('revalidate');a.add_argument('--id',required=True);a.add_argument('--reference',required=True)
+    a=s.add_parser('prepare-review');a.add_argument('--grant',required=True)
+    a=s.add_parser('resume-review');a.add_argument('--recovery-id',required=True)
     a=s.add_parser('retest');a.add_argument('--id',required=True);a.add_argument('--decision',required=True);a.add_argument('--reason',required=True)
     a=p.parse_args()
+    if a.action in {'prepare-review','resume-review'}:
+        import review_resume
+        value=review_resume.allocate(a.grant) if a.action=='prepare-review' else review_resume.run(a.recovery_id)
+        print(json.dumps(value,ensure_ascii=False,indent=2));return
     value=submit(a.policy,read(a.request)) if a.action=='submit' else revalidate(a.id,a.reference) if a.action=='revalidate' else retest(a.id,a.decision,a.reason) if a.action=='retest' else run(a.id) if a.action=='run' else status(a.id)
     print(json.dumps(value,ensure_ascii=False,indent=2))
 

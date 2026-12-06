@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "kind": "review_only",
+  "grant_id": "replace-with-owner-approved-stable-grant-id",
+  "work_item": "replace-with-original-work-item-id",
+  "candidate_sha": "replace-with-exact-published-commit",
+  "candidate_digest": "replace-with-original-review-input-digest",
+  "seconds": 1800,
+  "repair_cycles": 0,
+  "authorization_reference": "REPLACE with actual owner approval; example is not authorization"
+}

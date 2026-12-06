@@ -564,6 +564,11 @@ separately; the first failed trial is never relabeled successful.
 
 Publication path identity follow-up: the real pilot returned safe=true with absolute file paths. The controller incorrectly compared these with relative paths and stopped. Matching now accepts only the same exact repository-relative file identities, rejects outside/traversal/duplicate paths, and preserves raw review receipts. Focused validation is recorded externally; the live pilot remains unaccepted.
 
+
+## Review-only recovery
+
+Review-only recovery is available for interrupted generic delivery reviews through operator-only `prepare-review` and `resume-review`. It preserves original failures/repair counts and reuses pinned verification without implementation or publication. A new exact-candidate, bounded owner grant is required; negative verdicts and changed evidence cannot be bypassed. See [review-only recovery](docs/05-review-only-recovery.md). Live CoRA acceptance is still separate.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1072,3 +1077,7 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 검사·검토·새 승인 시험은 별도 기록하며 최초 실패를 성공으로 바꾸지 않는다.
 
 게시 경로 식별 보완: 실제 파일럿 검토는 safe=true와 절대 파일 경로를 반환했다. 컨트롤러가 상대경로와 잘못 비교해 중단했다. 이제 동일한 저장소 상대 파일 식별만 허용하고 외부·상위 이동·중복 경로를 거절하며 원본 검토 기록을 보존한다. 집중 검증은 외부에 기록하며 실제 파일럿은 아직 수락되지 않았다.
+
+## 검토 전용 복구
+
+중단된 일반 전달 검토는 운영자 전용 `prepare-review`·`resume-review`로 검토만 재개할 수 있다. 이전 실패/수정 횟수를 보존하고 구현·게시 없이 고정 검증을 재사용한다. 정확한 후보와 제한 시간을 지정한 새 사용자 승인이 필요하며 부정 판정·근거 변경을 우회하지 않는다. [검토 전용 복구](docs/05-review-only-recovery.md)를 따른다. 실제 CoRA 수락은 별도다.

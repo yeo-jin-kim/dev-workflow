@@ -62,3 +62,14 @@ time.sleep(30)
                 code=node_job.supervise(['fixed'],tmp,Path(tmp)/'job.json',42,.1)
             self.assertEqual(code,2)
             self.assertEqual(json.loads((Path(tmp)/'job.json').read_text())['status'],'finished')
+
+    def test_expired_wall_deadline_refuses_even_with_remaining_monotonic_time(self):
+        from unittest.mock import patch
+        sys.path.insert(0,str(WATCHDOG.parent))
+        import node_job
+        with tempfile.TemporaryDirectory() as tmp:
+            job=Path(tmp)/'job.json'
+            with patch('node_job.subprocess.Popen',side_effect=AssertionError('expired grant must not launch')):
+                code=node_job.supervise(['unused'],tmp,job,os.getppid(),duration=60,wall_deadline=time.time()-1)
+            self.assertEqual(code,2)
+            self.assertEqual(json.loads(job.read_text())['reason'],'deadline_or_interrupt')
