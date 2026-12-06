@@ -152,7 +152,7 @@ def checkpoint(folder,state,status,**values):
 
 def remaining(state):
     now,mono=time.time(),time.monotonic()
-    if now<state['created_at'] or mono<state['created_monotonic'] or abs(now-mono-state['boot_reference'])>1:raise ValueError('Clock/system changed; allowance not renewed')
+    if now<state['created_at'] or mono<state['created_monotonic'] or now-mono-state['boot_reference'] < -1:raise ValueError('Clock/system changed; allowance not renewed')
     left=min(state['deadline']-now,state['deadline_monotonic']-mono)
     if left<=0:raise TimeoutError('Cumulative work item deadline exhausted')
     return left
@@ -285,7 +285,7 @@ def run(key):
             command=[sys.executable,str(ROOT/'tools/workflow_job_stage.py'),'--id',key]
             save(folder/'command.json',command,exclusive=True)
             argv=[sys.executable,str(ROOT/'tools/node_job.py'),'--command',str(folder/'command.json'),
-                  '--job',str(folder/'watchdog.json'),'--parent',str(os.getpid()),'--deadline-monotonic',str(time.monotonic()+left),'--cwd',str(ROOT)]
+                  '--job',str(folder/'watchdog.json'),'--parent',str(os.getpid()),'--deadline-monotonic',str(time.monotonic()+left),'--deadline-wall',str(state['deadline']),'--cwd',str(ROOT)]
             code=execute(argv,ROOT,folder/'runner.log',left+5)
             folder,state,_,_,_=load(key)
             if code or state['status'] not in FINAL:checkpoint(folder,state,'budget_exhausted' if time.time()>=state['deadline'] else 'decision_required',reason='Engine failed/interrupted; inspect preserved runner/watchdog evidence')

@@ -569,6 +569,12 @@ Publication path identity follow-up: the real pilot returned safe=true with abso
 
 Review-only recovery is available for interrupted generic delivery reviews through operator-only `prepare-review` and `resume-review`. It preserves original failures/repair counts and reuses pinned verification without implementation or publication. A new exact-candidate, bounded owner grant is required; negative verdicts and changed evidence cannot be bypassed. See [review-only recovery](docs/05-review-only-recovery.md). Live CoRA acceptance is still separate.
 
+## Execution evidence hardening
+
+Generic jobs pass their original wall deadline to the watchdog as well as the monotonic ceiling. Forward clock drift or sleep cannot extend the smaller allowance; backward drift still stops execution. Phase timeout/interrupt receipts are saved before group termination. Watchdog exit outcome distinguishes a failed child from successful completion.
+
+Browser policy may declare `validator_outputs` as exact relative paths. Outputs must be absent before validation, present afterward, hash-bound in a separate receipt and disjoint from immutable harness inputs. Undeclared files, source mutation and changed output hashes are rejected. Legacy evidence remains strict. Focused validation and full-suite results are recorded in the delivery evidence; no CoRA pilot is reclassified or restarted.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1081,3 +1087,9 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 검토 전용 복구
 
 중단된 일반 전달 검토는 운영자 전용 `prepare-review`·`resume-review`로 검토만 재개할 수 있다. 이전 실패/수정 횟수를 보존하고 구현·게시 없이 고정 검증을 재사용한다. 정확한 후보와 제한 시간을 지정한 새 사용자 승인이 필요하며 부정 판정·근거 변경을 우회하지 않는다. [검토 전용 복구](docs/05-review-only-recovery.md)를 따른다. 실제 CoRA 수락은 별도다.
+
+## 실행 근거 보강
+
+일반 작업은 원래 실제 시각 마감과 단조 시계 한도를 함께 감시기에 전달한다. 절전이나 시각 전진은 더 짧은 한도를 늘리지 못하며 시각 후퇴는 실행을 중단한다. 단계 시간 초과·중단 기록은 프로세스 그룹 종료 전에 저장한다. 감시기는 자식 실패와 정상 완료를 구분한다.
+
+브라우저 정책은 `validator_outputs`에 정확한 상대경로를 선언할 수 있다. 결과 파일은 검증 전에는 없어야 하고 검증 후에는 존재해야 하며 별도 기록에 해시로 연결되고 불변 시험 입력과 분리된다. 미선언 파일·입력 변경·결과 해시 변경은 거절한다. 기존 근거에도 엄격한 검증을 유지한다. 집중 검사와 전체 검사 결과는 전달 근거에 기록하며 기존 CoRA 시험을 재분류하거나 재시작하지 않는다.

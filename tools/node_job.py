@@ -40,7 +40,7 @@ def supervise(argv,cwd,job,parent,duration=None,*,deadline=None,wall_deadline=No
     # Descendants must not outlive the directly supervised worker either.
     try:os.killpg(process.pid,signal.SIGKILL)
     except ProcessLookupError:pass
-    state.update(status='finished',reason=reason,returncode=process.returncode);save(job,state)
+    state.update(status='finished',reason=reason,returncode=process.returncode, outcome=('worker_failed' if process.returncode else 'completed') if reason=='completed' else reason);save(job,state)
     return process.returncode if reason=='completed' else 2
 
 def main():

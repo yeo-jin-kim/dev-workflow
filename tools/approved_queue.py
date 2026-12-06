@@ -152,6 +152,8 @@ def verify_browser(attempt, cfg, digest, reported):
             if not path.resolve().is_relative_to(directory):
                 raise ValueError('Browser harness escapes its evidence directory.')
             files[str(path.relative_to(directory))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    import browser_artifacts
+    files = browser_artifacts.verify(attempt, cfg, files)
     # W1 copies the browser result into the project harness only after execution.
     copied = cfg.get('result_file', 'browser-result.json')
     if read(directory / copied) != result:

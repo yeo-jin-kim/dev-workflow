@@ -44,7 +44,9 @@ def execute(argv, root, log, timeout, prompt=None):
                                 stdout=out, stderr=subprocess.STDOUT, text=True, start_new_session=not shared_group)
         try:
             proc.communicate(prompt, timeout=timeout)
-        except (subprocess.TimeoutExpired, KeyboardInterrupt):
+        except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
+            # Persist before terminating a shared group, including this caller.
+            save(log.with_name(log.stem + "-termination.json"), {"reason": "phase_timeout" if isinstance(error, subprocess.TimeoutExpired) else "operator_interrupt", "argv": argv, "at": time.time(), "timeout_seconds": timeout, "pid": proc.pid})
             import signal
             if shared_group:
                 # The enclosing watchdog owns this group. Stop the whole job;

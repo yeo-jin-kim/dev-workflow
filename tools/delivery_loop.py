@@ -344,8 +344,11 @@ class Delivery:
             return self.failure_feedback('browser_failed', result)
         # Project validator consumes exact raw actual-browser result, never a copied pass flag.
         save(directory / cfg.get('result_file', 'browser-result.json'), result)
+        import browser_artifacts
+        validator_inputs = browser_artifacts.prepare(directory, cfg)
         if self.recorder.command(expanded(cfg['validate'], self.root, self.recorder.folder), 'browser-validate', cap=90, reserve=120):
             return self.failure_feedback('browser_failed', 'Project-specific browser/evidence validator failed.')
+        browser_artifacts.seal(self.recorder.folder, cfg, validator_inputs)
         if before != manifest(self.root):
             raise Halt('changes_requested', 'Source/docs changed during browser execution; repeat all required verification.')
         return {}

@@ -1125,6 +1125,12 @@ Publication path identity follow-up: the real pilot returned safe=true with abso
 
 Review-only recovery implementation: `tools/review_resume.py` adds candidate-bound operator grants, separate permanent journals, supervised single dispatch, unchanged original verification/cycles and report validation. `workflow_jobs` projects recovery into existing human retest without rewriting the original job. The optional wall deadline in the watchdog bounds this new recovery as well as its monotonic deadline. No implementation, test/browser execution, commit/push or merge occurs. Synthetic fault validation is recorded externally; live CoRA review acceptance remains pending. Design and limits: [05-review-only-recovery](05-review-only-recovery.md).
 
+## Execution evidence hardening
+
+Generic jobs pass their original wall deadline to the watchdog as well as the monotonic ceiling. Forward clock drift or sleep cannot extend the smaller allowance; backward drift still stops execution. Phase timeout/interrupt receipts are saved before group termination. Watchdog exit outcome distinguishes a failed child from successful completion.
+
+Browser policy may declare `validator_outputs` as exact relative paths. Outputs must be absent before validation, present afterward, hash-bound in a separate receipt and disjoint from immutable harness inputs. Undeclared files, source mutation and changed output hashes are rejected. Legacy evidence remains strict. Focused validation and full-suite results are recorded in the delivery evidence; no CoRA pilot is reclassified or restarted.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2065,3 +2071,9 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 검토 전용 복구
 
 검토 전용 복구 구현: `tools/review_resume.py`에 후보에 연결된 운영자 승인, 별도 영구 원장, 감시하의 단 한 번 실행, 기존 검증/횟수 보존과 보고서 검증을 추가했다. `workflow_jobs`는 원래 작업을 다시 쓰지 않고 기존 휴먼 재검토에 복구 상태를 표시한다. 감독기의 선택적 실제 시각 마감은 이 새 복구를 단조 시계 마감과 함께 제한한다. 구현·검사/브라우저 실행·commit/push·병합은 하지 않는다. 합성 결함 검증은 외부에 기록하며 실제 CoRA 검토 수락은 대기 상태다. 설계와 한계는 [05-review-only-recovery](05-review-only-recovery.md)를 따른다.
+
+## 실행 근거 보강
+
+일반 작업은 원래 실제 시각 마감과 단조 시계 한도를 함께 감시기에 전달한다. 절전이나 시각 전진은 더 짧은 한도를 늘리지 못하며 시각 후퇴는 실행을 중단한다. 단계 시간 초과·중단 기록은 프로세스 그룹 종료 전에 저장한다. 감시기는 자식 실패와 정상 완료를 구분한다.
+
+브라우저 정책은 `validator_outputs`에 정확한 상대경로를 선언할 수 있다. 결과 파일은 검증 전에는 없어야 하고 검증 후에는 존재해야 하며 별도 기록에 해시로 연결되고 불변 시험 입력과 분리된다. 미선언 파일·입력 변경·결과 해시 변경은 거절한다. 기존 근거에도 엄격한 검증을 유지한다. 집중 검사와 전체 검사 결과는 전달 근거에 기록하며 기존 CoRA 시험을 재분류하거나 재시작하지 않는다.
