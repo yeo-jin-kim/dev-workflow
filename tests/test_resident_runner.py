@@ -45,3 +45,29 @@ class ResidentTests(unittest.TestCase):
     def test_disabled_example_is_not_a_grant(self):
         self.cfg['enabled']=False;self.path.write_text(json.dumps(self.cfg))
         with self.assertRaises(ValueError):r.Resident(self.path)
+
+    def test_sequence_errors_keep_keyed_history_and_service_reason(self):
+        import goal_sequence as sequence
+        self.cfg.update(work_items=[],sequences=[self.key]);self.path.write_text(json.dumps(self.cfg))
+        with patch.object(sequence,'load',return_value=(None,{'deadline':time.time()+10},{})):
+            resident=r.Resident(self.path)
+        for error in [ValueError('Authority changed'),TimeoutError('Sequence expired')]:
+            with patch.object(sequence,'load',side_effect=error):resident.run(once=True)
+        history=list((resident.folder/'attention').glob('*.json'));self.assertEqual(len(history),2)
+        service=json.loads((resident.folder/'service.json').read_text())
+        self.assertEqual(service['failure']['reason'],'Sequence expired')
+        self.assertEqual(service['status'],'budget_exhausted')
+        self.assertEqual(len(list((self.root/'.local/notifications').glob('*.json'))),2)
+
+    def test_initial_sequence_load_failure_is_preserved_without_allocation(self):
+        import goal_sequence as sequence
+        self.cfg.update(work_items=[],sequences=[self.key]);self.path.write_text(json.dumps(self.cfg))
+        for _ in range(2):
+            with patch.object(sequence,'load',side_effect=ValueError('Sequence approval missing')):
+                with self.assertRaisesRegex(ValueError,'approval missing'):r.Resident(self.path)
+        folder=self.root/'.local/residents/test'
+        self.assertEqual(len(list((folder/'attention').glob('*.json'))),1)
+        service=json.loads((folder/'service.json').read_text())
+        self.assertEqual(service['phase'],'initialization');self.assertEqual(service['failure']['reason'],'Sequence approval missing')
+        self.assertFalse((self.root/'.local/resident-journal/test.json').exists())
+        self.assertEqual(len(list((self.root/'.local/notifications').glob('*.json'))),1)

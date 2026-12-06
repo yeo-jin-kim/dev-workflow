@@ -585,6 +585,14 @@ The console separates passed, failed and missing checks and shows base/candidate
 
 Deduplicated completion/failure/decision events are saved privately in `.local/notifications` and displayed in the authenticated review console. There is no email transmission, OS notification installation, autostart service or automatic grant creation. Unchanged status remains quiet. Production scheduling requires an explicit enabled configuration of actual approved work; old stopped pilots are not adopted.
 
+## Approved goal sequences
+
+`tools/goal_sequence.py` freezes a finite task list, contracts, baselines and shared time/cycle reservations. Default advancement waits for a current human pass; explicit `verified_delivery` may advance after all existing gates. Negative/stale notes, missing proof, changed scope/baseline and exhausted time stop execution. The operator can record an owner-approved baseline for an unallocated next task while reusing its checkout, without scope/time changes. Resident policies may poll approved `sequences` as well as existing `work_items`. See [operation and limits](docs/06-resident-goal-sequences.md). No live plan or old CoRA trial was started by this delivery.
+
+## Independent review hardening
+
+Completed sequence tasks now re-enter the work-item proof validator before advancement; required current human notes cannot be deleted or replaced by stale passes. Sequence-level decisions need explicit operator reconciliation, never an implicit retry. Resident errors preserve keyed immutable history and detailed service stop reasons. Fresh browser evidence binds every directory/file entry and permissions, rejecting symlinks and special entries; validator output receipts bind output metadata separately. Earlier evidence is not upgraded to a stronger tree guarantee. Synthetic integration tests exercise these failure paths; real CoRA acceptance remains separate.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1113,3 +1121,11 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 `python tools/resident_runner.py run --config projects/.local/resident.json`은 이미 할당·승인된 작업 ID의 명시적 목록만 확인한다. `--once`는 한 번 확인하며 `stop`은 영속 중지 표시를 기록한다. 별도 불변 실행 시간 원장으로 재시작이나 가변 상태 손실이 서비스 한도를 갱신하지 못하게 한다. 권한 변경 시 중단하며 모호한 실행은 반복하지 않는다. 각 작업은 원래 마감과 상주 실행 마감 안에 끝나야 한다. 비활성 `projects/resident.example.json`은 권한을 부여하지 않는다.
 
 완료·실패·판단 대기 이벤트는 중복 없이 `.local/notifications`에 비공개 저장하고 인증된 검토 화면에 표시한다. 이메일 전송·운영체제 알림 설치·자동 시작 서비스·자동 승인 생성은 포함하지 않는다. 상태가 같으면 조용히 유지한다. 실제 운영에는 승인된 작업을 지정한 활성 설정이 필요하며 기존 중단 파일럿을 가져와 실행하지 않는다.
+
+## 승인된 목표 순서
+
+`tools/goal_sequence.py`는 유한한 작업 목록·계약·기준 버전·공유 시간/주기 예약을 고정한다. 기본값은 현재 후보에 대한 휴먼 통과를 기다리며 명시적 `verified_delivery`는 기존 모든 검증을 통과한 뒤 진행할 수 있다. 부정적·오래된 기록, 누락 근거, 범위·기준 변경과 시간 소진은 실행을 중단한다. 운영자는 미할당 다음 작업의 기준에 대한 사용자 승인을 기록해 같은 폴더를 재사용할 수 있으며 범위·시간은 바꾸지 않는다. 상주 정책은 기존 `work_items`와 승인된 `sequences`를 확인할 수 있다. [운영과 한도](docs/06-resident-goal-sequences.md)를 따른다. 이번 전달로 실제 계획이나 과거 CoRA 시험을 시작하지 않았다.
+
+## 독립 검토에 따른 보강
+
+완료한 순서 작업도 다음 진행 전에 작업 근거 검증기를 다시 통과해야 한다. 필수 현재 휴먼 기록을 삭제하거나 오래된 통과 기록으로 바꿔 진행할 수 없다. 순서 수준의 판단 대기에는 운영자의 명시적 재확인이 필요하며 조용히 재시도하지 않는다. 상주 실행 오류는 작업별 불변 이력과 상세 서비스 종료 이유로 보존한다. 새 브라우저 근거는 모든 폴더·파일 항목과 권한을 연결하며 심볼릭 링크·특수 항목을 거절한다. 검증 결과 기록은 출력 메타데이터를 별도로 연결한다. 과거 근거를 더 강한 폴더 구조 보장으로 올려 해석하지 않는다. 합성 통합 검사로 이 실패 경로들을 확인하며 실제 CoRA 수락은 별도다.

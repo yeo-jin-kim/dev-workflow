@@ -33,10 +33,10 @@ def configuration(path):
             or not isinstance(cfg.get('authorization_reference'), str) or not cfg['authorization_reference'].strip()
             or not re.fullmatch('[A-Za-z0-9_-]{1,80}', cfg.get('id', ''))):
         raise ValueError('Enabled operator-owned resident grant required')
-    keys=cfg.get('work_items')
-    if not isinstance(keys,list) or not keys or len(keys)>20 or len(keys)!=len(set(keys)):
+    keys=cfg.get('work_items',[]);sequences=cfg.get('sequences',[])
+    if not isinstance(keys,list) or not isinstance(sequences,list) or not (keys or sequences) or len(keys)+len(sequences)>20 or len(keys)!=len(set(keys)) or len(sequences)!=len(set(sequences)):
         raise ValueError('Explicit list of at most 20 existing work items required')
-    for key in keys:jobs.location(key)
+    for key in [*keys,*sequences]:jobs.location(key)
     seconds=cfg.get('total_seconds');poll=cfg.get('poll_seconds',3)
     if type(seconds) is not int or not 1<=seconds<=3600 or type(poll) is not int or not 1<=poll<=60:
         raise ValueError('Resident requires a bounded lifetime and polling interval')
@@ -47,34 +47,57 @@ class Resident:
     def __init__(self, path):
         self.path,self.cfg=configuration(path)
         self.folder=ROOT/'.local/residents'/self.cfg['id'];self.folder.mkdir(parents=True,exist_ok=True,mode=0o700)
-        self.binding={'configuration':jobs.sha(self.cfg),'controller':manifest(ROOT)['digest'],'path':str(self.path)}
-        self.journal=ROOT/'.local/resident-journal'/(self.cfg['id']+'.json');self.journal.parent.mkdir(parents=True,exist_ok=True)
-        with lock(self.journal.parent/'allocation.lock'):
-            if self.journal.exists():
-                record=read(self.journal)
-                if not (self.folder/'allocation.json').exists() or read(self.folder/'allocation.json') != record:raise ValueError('Resident allocation evidence missing or changed')
-                if record['binding']!=self.binding:raise ValueError('Resident grant/controller changed; no renewal')
-            else:
-                if (self.folder/'allocation.json').exists():raise ValueError('Resident journal missing; no renewed allowance')
-                # All jobs already own their immutable individual allowances.
-                for key in self.cfg['work_items']:jobs.load(key)
-                now=time.time();record={'binding':self.binding,'created_at':now,'created_monotonic':time.monotonic(),'deadline':now+self.cfg['total_seconds']}
-                save(self.journal,record,exclusive=True)
-                save(self.folder/'allocation.json',record,exclusive=True)
-        self.record=record
+        self.last_failure=None
+        self.record=None
+        try:
+            self.binding={'configuration':jobs.sha(self.cfg),'controller':manifest(ROOT)['digest'],'path':str(self.path)}
+            self.journal=ROOT/'.local/resident-journal'/(self.cfg['id']+'.json');self.journal.parent.mkdir(parents=True,exist_ok=True)
+            with lock(self.journal.parent/'allocation.lock'):
+                if self.journal.exists():
+                    record=read(self.journal)
+                    if not (self.folder/'allocation.json').exists() or read(self.folder/'allocation.json') != record:raise ValueError('Resident allocation evidence missing or changed')
+                    if record['binding']!=self.binding:raise ValueError('Resident grant/controller changed; no renewal')
+                else:
+                    if (self.folder/'allocation.json').exists():raise ValueError('Resident journal missing; no renewed allowance')
+                    # All jobs already own their immutable individual allowances.
+                    for key in self.cfg.get('work_items',[]):jobs.load(key)
+                    if self.cfg.get('sequences'):
+                        import goal_sequence
+                        for key in self.cfg['sequences']:goal_sequence.load(key)
+                    now=time.time();record={'binding':self.binding,'created_at':now,'created_monotonic':time.monotonic(),'deadline':now+self.cfg['total_seconds']}
+                    save(self.journal,record,exclusive=True)
+                    save(self.folder/'allocation.json',record,exclusive=True)
+            self.record=record
+        except (ValueError,OSError,KeyError,TypeError,TimeoutError) as error:
+            self.failure(self.cfg['id'],error)
+            save(self.folder/'service.json',{'status':self.last_failure['status'],'phase':'initialization','failure':self.last_failure,'at':time.time(),'deadline':None,'merge_authorized':False})
+            raise
 
     def guard(self):
         if jobs.sha(read(self.path))!=self.binding['configuration'] or manifest(ROOT)['digest']!=self.binding['controller']:
             raise ValueError('Resident authority changed; execution stopped')
-        now,mono=time.time(),time.monotonic();r=self.record
-        if now<r['created_at'] or mono<r['created_monotonic'] or now-mono-(r['created_at']-r['created_monotonic']) < -1:
-            raise ValueError('Resident clock moved backward; no renewal')
-        return min(r['deadline']-now,self.cfg['total_seconds']-(mono-r['created_monotonic']))>0 and not (self.folder/'stop').exists()
+        import bounded_clock
+        r=self.record
+        try:bounded_clock.remaining(r['created_at'],r['created_monotonic'],r['deadline'],r['created_monotonic']+self.cfg['total_seconds'],self.journal.with_suffix('.clock.json'))
+        except TimeoutError:return False
+        return not (self.folder/'stop').exists()
 
     def tick(self):
         with lock(self.folder/'runner.lock'):
             if not self.guard():return False
-            for key in self.cfg['work_items']:
+            for key in self.cfg.get('sequences',[]):
+                if not self.guard():return False
+                try:
+                    import goal_sequence
+                    _,approval,_=goal_sequence.load(key)
+                    if approval['deadline']>self.record['deadline']:raise ValueError('Sequence deadline exceeds resident lifetime')
+                    outcome=goal_sequence.run(key)
+                    if outcome['status'] in {'decision_required','budget_exhausted','interrupted'}:
+                        error=(TimeoutError if outcome['status']=='budget_exhausted' else ValueError)(outcome.get('reason','Sequence stopped'))
+                        self.failure(key,error,emit=False);return False
+                except (ValueError,OSError,KeyError,TypeError,TimeoutError) as error:
+                    self.failure(key,error);return False
+            for key in self.cfg.get('work_items',[]):
                 if not self.guard():return False
                 claim=self.folder/(key+'.dispatch.json')
                 try:
@@ -89,18 +112,29 @@ class Resident:
                         notify(key,'interrupted',str(jobs.location(key)))
                         continue
                     notify(key,state['status'],str(jobs.location(key)))
-                except (ValueError,OSError,KeyError,TypeError) as error:
-                    notify(key,'decision_required',str(claim))
-                    save(self.folder/'attention.json',{'work_item':key,'reason':str(error),'at':time.time()})
+                except (ValueError,OSError,KeyError,TypeError,TimeoutError) as error:
+                    self.failure(key,error);return False
             return True
 
+    def failure(self,key,error,emit=True):
+        event={'identity':key,'reason':str(error),'status':'budget_exhausted' if isinstance(error,TimeoutError) else 'decision_required'}
+        history=self.folder/'attention';history.mkdir(exist_ok=True)
+        path=history/(jobs.sha(event)+'.json')
+        if not path.exists():save(path,dict(event,at=time.time()),exclusive=True)
+        self.last_failure=dict(event,evidence=str(path))
+        save(self.folder/'attention.json',self.last_failure)
+        if emit:notify(key,event['status'],str(path))
+
     def run(self, once=False):
+        save(self.folder/'service.json',{'status':'running','at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
         try:
             while self.tick():
                 if once:return
                 time.sleep(self.cfg.get('poll_seconds',3))
+        except (ValueError,OSError,KeyError,TypeError,TimeoutError) as error:
+            self.failure(self.cfg['id'],error)
         finally:
-            save(self.folder/'service.json',{'status':'stopped','at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
+            save(self.folder/'service.json',{'status':self.last_failure['status'] if self.last_failure else 'stopped','failure':self.last_failure,'at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
 
 
 def cli():

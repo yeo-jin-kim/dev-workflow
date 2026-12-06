@@ -36,6 +36,7 @@ class QueueTests(unittest.TestCase):
             save(recorder.folder / (label + '-binding.json'), {
                 'target_digest': digest, 'engine': 'actual Chrome headless', 'browser_version': 'Chrome synthetic fixture',
                 'harness': {'index.html': queue.hashlib.sha256(entry.read_bytes()).hexdigest()},
+                'harness_tree': __import__('browser_artifacts').tree(directory),
                 'result_sha256': queue.hashlib.sha256((recorder.folder / (label + '-result.json')).read_bytes()).hexdigest(),
                 'synthetic_protocol_fixture': True})
             return result
@@ -288,6 +289,25 @@ class QueueTests(unittest.TestCase):
             path.write_text(original)
         (attempt / 'browser-dom-execution.json').unlink()
         with self.assertRaises(OSError): queue.verify_delivery(task, folder, job['grant'])
+
+    def test_validator_outputs_and_complete_tree_are_checked_end_to_end(self):
+        import os
+        project=json.loads(self.fixture.project.read_text())
+        project['browser']['validator_outputs']=['report.json']
+        project['browser']['validate']=[sys.executable,'-c','from pathlib import Path;Path(r"{evidence}/browser/report.json").write_text("validated")']
+        save(self.fixture.project,project);self.approve()
+        result=queue.Queue(self.path,self.approval,self.state).run()
+        self.assertEqual(result['status'],'delivered_awaiting_merge',result.get('handoff'))
+        job=result['jobs']['first'];task=queue.model(self.path)[1]['first'];folder=Path(job['folder'])
+        state=queue.read(folder/'state.json');attempt=Path(state['attempts'][-1]['folder']);d=attempt/'browser'
+        extra=d/'empty';extra.mkdir()
+        with self.assertRaises(ValueError):queue.verify_delivery(task,folder,job['grant'])
+        extra.rmdir();entry=d/'index.html';mode=entry.stat().st_mode & 0o777;entry.chmod(0o700)
+        with self.assertRaises(ValueError):queue.verify_delivery(task,folder,job['grant'])
+        entry.chmod(mode);pipe=d/'pipe';os.mkfifo(pipe)
+        with self.assertRaises(ValueError):queue.verify_delivery(task,folder,job['grant'])
+        pipe.unlink();(d/'report.json').write_text('changed')
+        with self.assertRaises(ValueError):queue.verify_delivery(task,folder,job['grant'])
 
 
 if __name__ == '__main__': unittest.main()

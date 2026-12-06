@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "approved-goals-example",
+  "enabled": false,
+  "total_seconds": 3600,
+  "max_reserved_cycles": 5,
+  "tasks": [
+    {
+      "id": "first-approved-goal",
+      "policy": "projects/operator-selected-policy.json",
+      "advance_on": "human_pass",
+      "request": {
+        "incidentId": "owner-selected-incident",
+        "route": "owner-selected-route",
+        "summary": "Owner-approved scope only",
+        "payload": {}
+      }
+    }
+  ]
+}

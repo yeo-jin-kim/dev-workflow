@@ -1,0 +1,136 @@
+<!-- document-language: en -->
+# Bounded resident execution and approved goal sequences
+
+## Authority and operation
+
+These controller features do not modify CoRA concepts or its original graph.
+An operator first selects existing project routes/contracts and a finite goal list.
+A goal is request data, never authority to change its own contract or expand scope.
+Examples in `projects/resident.example.json` and `projects/goal-sequence.example.json`
+are disabled. No live job, autostart installation, email subscription or merge is
+created by adding these features.
+
+1. Define an enabled sequence with an explicit unique incident, route, policy and
+   bounded request for every task. Select `human_pass` (default) or explicitly
+   authorize `verified_delivery` advancement for each task.
+2. Record the actual owner decision with
+   `python tools/goal_sequence.py approve --plan projects/.local/goals.json --reference OWNER_DECISION`.
+   Keep the returned sequence ID. Approval freezes controller/configuration,
+   contract inputs and clean target baselines in two separate allocation records.
+3. Run `python tools/goal_sequence.py run --id SEQUENCE_ID` for one bounded pass.
+   For resident polling, put that ID in `sequences` in an enabled resident policy,
+   alongside an optional `work_items` list of already allocated jobs. Run
+   `python tools/resident_runner.py run --config projects/.local/resident.json`.
+   `--once` polls once; `stop --config ...` writes a durable stop marker.
+4. Use the review console to inspect evidence and save a revision-bound pass,
+   changes_requested or hold. Only a current verified candidate can pass.
+5. A changed next baseline stops the sequence. After reviewing the exact new
+   baseline, an operator may record the actual owner decision with
+   `python tools/goal_sequence.py authorize-baseline --id SEQUENCE_ID --task TASK_ID --reference OWNER_DECISION`.
+   This applies only to an unallocated next task after earlier tasks finish.
+   It never extends time, changes scope, merges code or creates a checkout. Earlier
+   completed tasks must still pass their current evidence/human-note validation.
+6. A sequence-level decision does not clear merely because notes are edited.
+   After resolving an active task decision, record the actual owner decision with
+   `python tools/goal_sequence.py reconcile --id SEQUENCE_ID --reference OWNER_DECISION`.
+   This rechecks earlier completion proof and the active candidate. It cannot
+   replay interrupted work, replace failed proof or extend the original window.
+
+## Budgets and interruption
+
+The sequence window is 1–3600 seconds, with at most 20 tasks and an explicit
+reserved-cycle ceiling of 1–100. The sum of task time/cycle reservations must fit
+those sequence limits; each route retains its own stricter limits (at most five
+repair cycles). Human waiting consumes the original window. Dispatch supplies the
+original sequence deadline to work-item allocation. No route, goal, resident
+restart or lost mutable state renews an allocation. A resident runs for at most
+3600 seconds and will not launch a job/sequence with a later deadline.
+
+A separate allocation journal and mirror protect sequence/resident lifetimes.
+Exclusive task/dispatch receipts prevent duplicate launches. Ambiguous allocation
+or interrupted execution requires reconciliation; it is never silently replayed.
+Completion receipts bind exact candidate identity and report bytes; before each
+advancement the original work-item validator rechecks raw proof and the current
+candidate and required human-note binding. Resident failures keep keyed immutable
+attention history and the detailed stop reason in the service receipt. Negative or
+stale human notes stop advancement. Scope/concept/data decisions and any missing
+verification stop the sequence. Automatic advancement never approves a merge.
+Controller/configuration changes stop execution rather than adopting old grants.
+
+## Review and notifications
+
+The console shows base/candidate identity, a change summary and code comparison,
+plus passed, failed and missing contract/browser/review/CI observations. Answer
+jobs retain their existing before/after response views. Missing observations do
+not become failures or passes by inference. Draft text is preserved during polling.
+HTTP notes must carry the exact displayed report binding; a stale screen is refused.
+Human pass notes do not restart work or authorize merges.
+
+Only meaningful completion/failure/decision events enter the private deduplicated
+`.local/notifications` outbox and authenticated console. There is no external
+transmission or operating-system notification delivery. The first implementation
+is a bounded foreground resident; automatic login startup is not installed.
+Tests use synthetic engines for restart/ordering faults and do not claim a fresh
+CoRA semantic trial. Existing stopped pilots and their exhausted repair grants are
+preserved. Real operation requires a concrete enabled owner-approved plan.
+
+<!-- document-language: ko -->
+# 한국어 번역
+
+# 제한된 상주 실행과 승인된 목표 순서
+
+## 권한과 운영
+
+이 컨트롤러 기능은 CoRA의 개념이나 원본 그래프를 수정하지 않는다.
+운영자는 먼저 기존 프로젝트 경로·계약과 유한한 목표 목록을 선택한다.
+목표는 요청 데이터이며 자기 계약 변경이나 범위 확대 권한이 아니다.
+`projects/resident.example.json`과 `projects/goal-sequence.example.json` 예제는
+비활성 상태다. 기능을 추가해도 실제 작업·자동 시작 설치·이메일 구독·병합은
+생성되지 않는다.
+
+1. 각 작업에 명시적인 고유 사건·경로·정책·제한된 요청을 지정한 활성 순서를 정의한다.
+   각 작업에서 `human_pass`(기본값)를 선택하거나 `verified_delivery` 진행을 명시적으로 승인한다.
+2. `python tools/goal_sequence.py approve --plan projects/.local/goals.json --reference OWNER_DECISION`으로
+   실제 사용자 결정을 기록한다. 반환한 순서 ID를 보관한다. 승인은 실행기·설정·계약 입력과
+   깨끗한 대상 기준 버전을 별도의 두 할당 기록에 고정한다.
+3. `python tools/goal_sequence.py run --id SEQUENCE_ID`로 제한된 한 번의 처리를 실행한다.
+   상주 확인을 사용하려면 활성 상주 정책의 `sequences`에 해당 ID를 넣고, 선택적으로 이미
+   할당된 작업의 `work_items` 목록을 함께 지정한다.
+   `python tools/resident_runner.py run --config projects/.local/resident.json`으로 실행한다.
+   `--once`는 한 번 확인하고 `stop --config ...`은 영속 중지 표시를 기록한다.
+4. 검토 화면에서 근거를 확인하고 버전에 연결된 통과·수정 요청·보류를 저장한다.
+   현재 검증된 후보만 통과할 수 있다.
+5. 다음 기준 버전이 바뀌면 순서를 중단한다. 정확한 새 기준을 검토한 뒤 운영자는
+   `python tools/goal_sequence.py authorize-baseline --id SEQUENCE_ID --task TASK_ID --reference OWNER_DECISION`으로
+   실제 사용자 결정을 기록할 수 있다. 앞선 작업이 끝난 뒤 아직 할당하지 않은 다음 작업에만
+   적용한다. 시간 연장·범위 변경·병합·작업 폴더 생성은 하지 않는다.
+
+## 한도와 중단
+
+순서의 시간 창은 1–3600초이며 최대 20개 작업과 1–100의 명시적 수정 주기 예약 한도를
+가진다. 각 작업의 시간·주기 예약 합계는 순서 한도 안에 들어야 하며 각 실행 경로의 더 엄격한
+한도(수정 최대 5회)도 유지한다. 휴먼 검토 대기도 원래 시간을 소비한다. 작업을 할당할 때
+원래 순서 마감을 전달한다. 경로·목표·상주 실행 재시작이나 가변 상태 손실로 할당을 갱신하지
+않는다. 상주 실행은 최대 3600초이며 더 늦은 마감의 작업·순서는 시작하지 않는다.
+
+별도 할당 원장과 복제 기록으로 순서·상주 실행 시간을 보호한다. 배타적 작업·실행 기록으로
+중복 시작을 방지한다. 모호한 할당이나 중단된 실행은 확인이 필요하며 조용히 반복하지 않는다.
+완료 기록은 정확한 후보 식별 정보와 보고서 바이트를 연결하며 다음 진행 전에 원래 작업
+검증기로 원시 근거·현재 후보·필수 휴먼 기록의 연결을 재확인한다. 상주 실행 실패는 작업별
+불변 확인 이력과 서비스 종료 기록의 상세 이유로 보존한다. 부정적이거나 오래된 휴먼
+기록은 다음 진행을 중단한다. 범위·개념·데이터 결정이나 누락된 검증이 있으면 순서를 중단한다.
+자동 다음 진행도 병합을 승인하지 않는다. 실행기·설정 변경은 이전 승인을 가져오는 대신 중단한다.
+
+## 검토와 알림
+
+검토 화면은 기준·후보 식별 정보, 변경 요약·코드 비교, 계약·브라우저·검토·CI의 통과·실패·
+미확인 관찰을 표시한다. 답변 작업의 기존 전후 비교 화면도 유지한다. 없는 관찰을 추론으로
+실패나 통과로 바꾸지 않는다. 상태 확인 중 작성 내용은 보존한다. HTTP 기록은 화면에 표시된
+정확한 보고서 식별 정보를 전달해야 하며 오래된 화면은 거절한다. 휴먼 통과 기록은 작업을
+재시작하거나 병합을 승인하지 않는다.
+
+의미 있는 완료·실패·판단 대기 이벤트만 비공개 중복 방지 `.local/notifications` 기록과 인증된
+검토 화면에 표시한다. 외부 전송이나 운영체제 알림 전달은 없다. 첫 구현은 시간이 제한된
+포그라운드 상주 실행이며 로그인 시 자동 시작은 설치하지 않는다. 재시작·순서 오류 검사는
+합성 실행기를 사용하며 새로운 CoRA 의미 검증 시험을 수행했다고 주장하지 않는다. 기존
+중단 파일럿과 소진된 수정 승인은 보존한다. 실제 운영에는 구체적인 활성 사용자 승인 계획이 필요하다.

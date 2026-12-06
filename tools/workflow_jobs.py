@@ -151,11 +151,9 @@ def checkpoint(folder,state,status,**values):
 
 
 def remaining(state):
-    now,mono=time.time(),time.monotonic()
-    if now<state['created_at'] or mono<state['created_monotonic'] or now-mono-state['boot_reference'] < -1:raise ValueError('Clock/system changed; allowance not renewed')
-    left=min(state['deadline']-now,state['deadline_monotonic']-mono)
-    if left<=0:raise TimeoutError('Cumulative work item deadline exhausted')
-    return left
+    import bounded_clock
+    watermark=private(ROOT/'.local/work-item-clocks'/(state['id']+'.json')) if state.get('id') else None
+    return bounded_clock.remaining(state['created_at'],state['created_monotonic'],state['deadline'],state['deadline_monotonic'],watermark)
 
 
 def evidence(folder,state,files):

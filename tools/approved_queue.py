@@ -146,14 +146,8 @@ def verify_browser(attempt, cfg, digest, reported):
             or result.get('status') != 'PASS' or reported != result
             or (attempt / 'browser-version.log').read_text().strip() != binding['browser_version']):
         raise ValueError('Browser engine/result/version binding is invalid.')
-    files = {}
-    for path in directory.rglob('*'):
-        if path.is_file():
-            if not path.resolve().is_relative_to(directory):
-                raise ValueError('Browser harness escapes its evidence directory.')
-            files[str(path.relative_to(directory))] = hashlib.sha256(path.read_bytes()).hexdigest()
     import browser_artifacts
-    files = browser_artifacts.verify(attempt, cfg, files)
+    files = browser_artifacts.verify(attempt, cfg, browser_artifacts.hashes(directory))
     # W1 copies the browser result into the project harness only after execution.
     copied = cfg.get('result_file', 'browser-result.json')
     if read(directory / copied) != result:
@@ -162,6 +156,11 @@ def verify_browser(attempt, cfg, digest, reported):
     expected = dict(binding['harness']); expected.pop(copied, None)
     if files != expected:
         raise ValueError('Browser harness is missing or changed.')
+    if binding.get('harness_tree') is not None:
+        current_tree=browser_artifacts.tree(directory)
+        for name in [copied,*browser_artifacts.outputs(cfg)]:current_tree.pop(name,None)
+        expected_tree=dict(binding['harness_tree']);expected_tree.pop(copied,None)
+        if current_tree!=expected_tree:raise ValueError('Browser harness tree changed')
     for label in ['browser-prepare', 'browser-version', 'browser-dom', 'browser-validate']:
         record = read(attempt / (label + '-execution.json'))
         if record.get('exit_code') != 0 or record.get('input_digest') != digest:

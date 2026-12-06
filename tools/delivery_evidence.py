@@ -172,6 +172,7 @@ class ResultParser(HTMLParser):
 
 def browser_run(recorder, executable, directory, label='browser', entry='index.html'):
     """Start a trusted project harness on loopback; Chrome executes its JS."""
+    if directory.is_symlink():raise Halt('changes_requested', 'Symlink browser root refused')
     directory = directory.resolve()
     if not (directory / entry).is_file() or not (directory / entry).resolve().is_relative_to(directory):
         raise Halt('capability_blocked', 'Browser harness entry missing or outside harness directory.')
@@ -184,10 +185,9 @@ def browser_run(recorder, executable, directory, label='browser', entry='index.h
         raise Halt('capability_blocked', 'Actual browser executable unavailable: ' + str(error))
     if code:
         raise Halt('capability_blocked', 'Cannot identify actual browser version.')
-    def harness_hashes():
-        return {str(p.relative_to(directory)): hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in sorted(directory.rglob('*')) if p.is_file()}
-    before_harness = harness_hashes()
+    import browser_artifacts
+    before_tree = browser_artifacts.tree(directory)
+    before_harness = browser_artifacts.hashes(directory)
     handler = functools.partial(SimpleHTTPRequestHandler, directory=str(directory))
     server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -199,7 +199,7 @@ def browser_run(recorder, executable, directory, label='browser', entry='index.h
                 'http://127.0.0.1:%d/%s' % (server.server_port, entry)]
         if recorder.command(argv, label + '-dom', cap=90):
             raise Halt('capability_blocked', 'Actual browser failed; inspect captured browser output.')
-        if harness_hashes() != before_harness:
+        if browser_artifacts.tree(directory) != before_tree:
             raise Halt('changes_requested', 'Generated browser harness changed during execution; evidence invalid.')
         parser = ResultParser()
         parser.feed((recorder.folder / (label + '-dom.log')).read_text())
@@ -210,7 +210,7 @@ def browser_run(recorder, executable, directory, label='browser', entry='index.h
         save(recorder.folder / (label + '-result.json'), result)
         save(recorder.folder / (label + '-binding.json'), {
             'browser_version': version_file.read_text().strip(), 'engine': 'actual Chrome headless',
-            'harness': before_harness,
+            'harness': before_harness, 'harness_tree': before_tree,
             'target_digest': manifest(recorder.root)['digest'],
             'result_sha256': hashlib.sha256((recorder.folder / (label + '-result.json')).read_bytes()).hexdigest()})
         return result
