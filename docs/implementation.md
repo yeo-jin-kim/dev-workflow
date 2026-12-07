@@ -1155,6 +1155,8 @@ Implemented grouped navigation and inline committed before/candidate diffs. Only
 
 The inline patch uses the verified task baseline when available, so inherited branch changes do not obscure this task. The separate comparison link retains the full merge-base scope.
 
+Review readability update: body text uses 1.8 line spacing, wider paragraph/card spacing and a bounded reading width. Original development instructions and file statistics are collapsed reference sections; instructions are separated into sentence paragraphs without rewriting their text. This is presentation only and changes no approval or evidence policy. Verified by browser inspection; existing presentation/handoff regressions are run separately.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2125,3 +2127,5 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 목록 분류와 커밋 기준 이전/후보 변경 내용의 화면 표시를 구현했다. 완전한 커밋 ID와 고정된 읽기 전용 Git 인자만 사용하며 외부 diff·텍스트 변환기를 비활성화한다. 작업 중 파일은 후보 내용으로 읽지 않는다. 출력과 실행 시간을 제한하고 조회 불가·잘림을 명시하며 원문은 textContent로 표시한다. 수락은 기존 현재 근거 검사를 계속 요구한다. 과거 실패는 승인 대상이 아니다. 집중 검사는 실제 Git 버전·미커밋 파일 제외·잘못된 버전·문서/구현 분류·오래된 수락 메모를 확인한다. 전체 UI와 독립 검토 결과는 실행 후 별도 기록하며 이 검사로 CoRA 의미 동작을 입증하지 않는다.
 
 인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.
+
+검토 가독성 개선: 본문 줄 간격을 1.8로 넓히고 문단·카드 간격과 읽기 폭을 조정했다. 원래 개발 지시문과 파일 통계는 접힌 참고 영역으로 분리하며, 지시문은 내용을 다시 쓰지 않고 문장별 문단으로 나눈다. 표시만 변경하며 승인·근거 정책은 바꾸지 않는다. 브라우저에서 확인하고 기존 표시·인계 회귀 검사는 별도로 실행한다.

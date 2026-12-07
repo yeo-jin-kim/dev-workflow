@@ -80,6 +80,8 @@ The console now shows actual committed changes and task-type review questions be
 
 The inline patch uses the verified task baseline when available, so inherited branch changes do not obscure this task. The separate comparison link retains the full merge-base scope.
 
+Review readability update: body text uses 1.8 line spacing, wider paragraph/card spacing and a bounded reading width. Original development instructions and file statistics are collapsed reference sections; instructions are separated into sentence paragraphs without rewriting their text. This is presentation only and changes no approval or evidence policy. Verified by browser inspection; existing presentation/handoff regressions are run separately.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -146,3 +148,5 @@ The inline patch uses the verified task baseline when available, so inherited br
 화면은 기술 근거보다 실제 커밋 변경과 작업 유형에 맞는 검토 질문을 먼저 보여준다. 현재 검토 후보·현재 버전에 연결된 검토 완료 후보·진행 중·미완료/이력을 구분한다. 목록 분류는 권한을 부여하지 않는다. 자료 누락·잘림은 추가 확인이 필요하며 자동 검사 통과만으로 휴먼 수락이 되지 않는다. 실행기 변경 시 지원되는 읽기 전용 재확인이 성공하기 전까지 기존 권한이 무효화되며 화면을 통과 상태로 유지하려고 봉인된 복구 기록을 다시 쓰지 않는다.
 
 인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.
+
+검토 가독성 개선: 본문 줄 간격을 1.8로 넓히고 문단·카드 간격과 읽기 폭을 조정했다. 원래 개발 지시문과 파일 통계는 접힌 참고 영역으로 분리하며, 지시문은 내용을 다시 쓰지 않고 문장별 문단으로 나눈다. 표시만 변경하며 승인·근거 정책은 바꾸지 않는다. 브라우저에서 확인하고 기존 표시·인계 회귀 검사는 별도로 실행한다.

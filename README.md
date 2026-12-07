@@ -599,6 +599,8 @@ The local review console separates current candidates, reviewed candidates, acti
 
 The inline patch uses the verified task baseline when available, so inherited branch changes do not obscure this task. The separate comparison link retains the full merge-base scope.
 
+Review readability update: body text uses 1.8 line spacing, wider paragraph/card spacing and a bounded reading width. Original development instructions and file statistics are collapsed reference sections; instructions are separated into sentence paragraphs without rewriting their text. This is presentation only and changes no approval or evidence policy. Verified by browser inspection; existing presentation/handoff regressions are run separately.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1141,3 +1143,5 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 로컬 검토 화면은 현재 후보·검토 완료 후보·진행 중·미완료/이력을 구분한다. 검증 메타데이터 앞에 정확한 커밋 간 변경 내용을 표시하고 문서/구현에 맞는 검토 질문을 제공한다. 본문은 실행하지 않으며 미리보기는 80,000바이트로 제한하고 잘림을 명시한다. 표시 변경은 근거·메모·실행·병합 권한을 변경하지 않는다.
 
 인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.
+
+검토 가독성 개선: 본문 줄 간격을 1.8로 넓히고 문단·카드 간격과 읽기 폭을 조정했다. 원래 개발 지시문과 파일 통계는 접힌 참고 영역으로 분리하며, 지시문은 내용을 다시 쓰지 않고 문장별 문단으로 나눈다. 표시만 변경하며 승인·근거 정책은 바꾸지 않는다. 브라우저에서 확인하고 기존 표시·인계 회귀 검사는 별도로 실행한다.
