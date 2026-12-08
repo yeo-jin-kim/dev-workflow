@@ -49,3 +49,10 @@ class ServiceTests(unittest.TestCase):
         import os
         resident=service.activate(self.f.path,'Synthetic activation');(resident.folder/'service.lock').touch();fd=os.open(self.f.root/'foreign.lock',os.O_CREAT|os.O_RDWR,0o600)
         with self.assertRaisesRegex(ValueError,'Invalid inherited'):resident.run(once=True,lease_fd=fd)
+
+    def test_launch_agent_preserves_operator_executable_path(self):
+        import os,plistlib
+        service.activate(self.f.path,'Synthetic activation')
+        destination=self.f.root/'Library/LaunchAgents'/('dev.workflow.'+self.f.cfg['id']+'.plist')
+        with patch.object(service.Path,'home',return_value=self.f.root),patch.dict(os.environ,{'PATH':'/fixture/tools:/usr/bin:/bin'}):service.launch_agent(self.f.path,destination)
+        self.assertEqual(plistlib.loads(destination.read_bytes())['EnvironmentVariables']['PATH'],'/fixture/tools:/usr/bin:/bin')

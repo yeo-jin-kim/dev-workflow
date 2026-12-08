@@ -103,7 +103,7 @@ def launch_agent(config,destination):
     allowed=Path.home()/'Library/LaunchAgents'/('dev.workflow.'+cfg['id']+'.plist')
     if destination!=allowed:raise ValueError('Exact per-user LaunchAgents destination required')
     destination.parent.mkdir(parents=True,exist_ok=True)
-    payload={'Label':'dev.workflow.'+cfg['id'],'ProgramArguments':[sys.executable,str(jobs.ROOT/'tools/resident_service.py'),'supervise','--config',str(path)],'WorkingDirectory':str(jobs.ROOT),'RunAtLoad':True,'StartInterval':60,'StandardOutPath':str(folder/'launchd.log'),'StandardErrorPath':str(folder/'launchd.log')}
+    payload={'Label':'dev.workflow.'+cfg['id'],'ProgramArguments':[sys.executable,str(jobs.ROOT/'tools/resident_service.py'),'supervise','--config',str(path)],'WorkingDirectory':str(jobs.ROOT),'EnvironmentVariables':{'PATH':os.environ.get('PATH',os.defpath)},'RunAtLoad':True,'StartInterval':60,'StandardOutPath':str(folder/'launchd.log'),'StandardErrorPath':str(folder/'launchd.log')}
     if destination.exists() and destination.read_bytes()!=plistlib.dumps(payload):raise ValueError('Existing launch agent differs; preserve it')
     destination.write_bytes(plistlib.dumps(payload));destination.chmod(0o600)
     return str(destination)

@@ -30,7 +30,7 @@ private operator receipts; implemented capability is distinct from live activati
    archives the stop record and keeps the original deadline. A lifetime lock is inherited by the resident child, so a restarted supervisor cannot duplicate a surviving process. Restart does not
    recreate jobs or clear ambiguous dispatch claims. An optional generated macOS
    user LaunchAgent can start the supervisor after login, still within the same
-   grant. Generation is not installation or proof of autostart. Optional desktop notices submit fixed status text to macOS with durable deduplication; OS submission does not prove user receipt. Original failure
+   grant. The generated agent preserves the operator executable search path so login startup can find configured tools. Generation is not installation or proof of autostart. Optional desktop notices submit fixed status text to macOS with durable deduplication; OS submission does not prove user receipt. Original failure
    and decision notifications remain in a deduplicated local outbox; no external
    message service is implied.
 5. **Quality observations.** `workflow_health.py record` preserves an exact-candidate
@@ -110,7 +110,7 @@ when their own receipts exist; synthetic tests are not live model experiments.
    프로세스를 감독한다. 중지는 영속적이며 명시적 재개는 중지 기록을 보관하고
    원래 마감을 유지한다. 실행 자식이 생명주기 잠금을 상속하므로 감독기 재시작이 살아 있는 프로세스를 중복 생성할 수 없다. 재시작은 작업을 새로 만들거나 불명확한 실행 청구를
    지우지 않는다. 선택적인 macOS 사용자 LaunchAgent로 로그인 후 감독기를
-   시작할 수 있으나 같은 계약 범위만 사용한다. 파일 생성과 설치·자동 시작의
+   시작할 수 있으나 같은 계약 범위만 사용한다. 생성한 에이전트는 운영자의 실행 파일 검색 경로를 보존해 로그인 시작 환경에서도 설정한 도구를 찾게 한다. 파일 생성과 설치·자동 시작의
    입증은 다르다. 선택적 데스크톱 알림은 고정 상태 문구만 macOS에 전달하고 중복을 방지하며, OS 제출이 사용자 수신을 입증하지는 않는다. 실패·결정 알림은 중복 제거된 로컬 알림함에 보존하며 외부
    메시지 서비스 연결을 의미하지 않는다.
 5. **품질 관찰.** `workflow_health.py record`가 정확한 후보의 실행 관찰을
