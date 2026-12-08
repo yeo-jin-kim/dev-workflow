@@ -14,12 +14,12 @@ class ResidentTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name).resolve()
         self.key='a'*64;self.path=self.root/'resident.json'
         self.cfg={'schema_version':1,'id':'test','enabled':True,'authorization_reference':'Synthetic owner authorization','total_seconds':30,'poll_seconds':1,'work_items':[self.key]}
-        self.path.write_text(json.dumps(self.cfg));self.state={'status':'queued','deadline':time.time()+10}
+        self.path.write_text(json.dumps(self.cfg));self.state={'status':'queued','deadline':time.time()+10,'authority':{'controller':'fixed-controller'}}
         for obj,name,value in [(r,'ROOT',self.root),(r.jobs,'ROOT',self.root)]:
             p=patch.object(obj,name,value);p.start();self.addCleanup(p.stop)
         for name,value in [('control_file',lambda path,scope:Path(path)),('manifest',lambda root:{'digest':'fixed-controller'})]:
             p=patch.object(r,name,value);p.start();self.addCleanup(p.stop)
-        self.load=patch.object(r.jobs,'load',return_value=None);self.load.start();self.addCleanup(self.load.stop)
+        self.load=patch.object(r.jobs,'load',side_effect=lambda *args,**kwargs:(self.root/'item',self.state,{}, {},self.root));self.load.start();self.addCleanup(self.load.stop)
         p=patch.object(r.jobs,'status',side_effect=lambda key:dict(self.state));p.start();self.addCleanup(p.stop)
     def test_single_dispatch_and_notification_across_restart(self):
         def execute(key):self.state['status']='awaiting_human_retest';return self.state
@@ -71,3 +71,23 @@ class ResidentTests(unittest.TestCase):
         self.assertEqual(service['phase'],'initialization');self.assertEqual(service['failure']['reason'],'Sequence approval missing')
         self.assertFalse((self.root/'.local/resident-journal/test.json').exists())
         self.assertEqual(len(list((self.root/'.local/notifications').glob('*.json'))),1)
+
+    def test_revalidated_completed_candidate_can_be_monitored_without_dispatch(self):
+        expected={'controller':'fixed-controller','proof':'synthetic verified binding'}
+        self.state.update(status='awaiting_human_retest',canRetest=True,authority={'controller':'previous-controller'},controller_revalidation={'schema_version':1,'binding':expected})
+        with patch.object(r.jobs,'revalidation_binding',return_value=expected),patch.object(r.jobs,'run',side_effect=AssertionError('No worker restart')):
+            resident=r.Resident(self.path);self.assertTrue(resident.tick())
+            self.assertEqual(r.Resident(self.path).record['deadline'],resident.record['deadline'])
+
+    def test_controller_change_cannot_adopt_unverified_or_queued_work(self):
+        expected={'controller':'fixed-controller','proof':'synthetic verified binding'}
+        good={'schema_version':1,'binding':expected}
+        cases=[{'status':'queued','canRetest':True,'controller_revalidation':good},{'status':'decision_required','canRetest':True,'controller_revalidation':good},{'status':'awaiting_human_retest','canRetest':False,'controller_revalidation':good},{'status':'awaiting_human_retest','canRetest':True},{'status':'awaiting_human_retest','canRetest':True,'controller_revalidation':'malformed'},{'status':'awaiting_human_retest','canRetest':True,'controller_revalidation':{'schema_version':1,'binding':{'controller':'stale'}}}]
+        for case in cases:
+            self.state.clear();self.state.update(case,authority={'controller':'previous-controller'})
+            with self.subTest(state=case),patch.object(r.jobs,'revalidation_binding',return_value=expected):
+                with self.assertRaises(ValueError):r.Resident(self.path)
+
+    def test_unrelated_load_failure_never_falls_back_to_status(self):
+        with patch.object(r.jobs,'load',side_effect=ValueError('Allocation evidence changed')),patch.object(r.jobs,'status',side_effect=AssertionError('No fallback')):
+            with self.assertRaisesRegex(ValueError,'Allocation evidence changed'):r.Resident(self.path)

@@ -1165,7 +1165,7 @@ Implemented revision-bound bilingual human review guides, optional required-guid
 
 ### Clock contention correction — 2026-12-07
 
-The live two-task delivery completed, but subsequent monitoring exposed concurrent supervisor/runner access to the same clock watermark. Clock bookkeeping now waits at most one second for a cooperating writer, then samples time after acquiring the lock so waiting consumes the original allowance. It never retries a guarded write failure or renews a deadline. Interrupted service evidence remains preserved. A controller-only correction makes older controller-bound runtime grants historical; current verified code proof can be explicitly revalidated without rerunning workers, and a fresh bounded monitoring-only grant tests service recovery. No old grant is rewritten or extended.
+The live two-task delivery completed, but subsequent monitoring exposed concurrent supervisor/runner access to the same clock watermark. Clock bookkeeping now waits at most one second for a cooperating writer, then samples time after acquiring the lock so waiting consumes the original allowance. It never retries a guarded write failure or renews a deadline. Interrupted service evidence remains preserved. A controller-only correction makes older controller-bound runtime grants historical; current verified code proof can be explicitly revalidated without rerunning workers, and a fresh bounded monitoring-only grant tests service recovery. A new resident may monitor such a current, explicitly recertified completed candidate; queued, incomplete or unverified work remains blocked after controller changes. No old grant is rewritten or extended.
 
 <!-- document-language: ko -->
 # 한국어 번역
@@ -2147,4 +2147,4 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 
 ### 시간 기록 잠금 충돌 수정 — 2026-12-07
 
-실제 두 작업 전달은 완료됐으나 이후 감시에서 감독기와 실행기가 같은 시간 기록에 동시에 접근하는 문제가 드러났다. 시간 기록은 다른 기록 담당자가 잠금을 잠시 보유하면 최대1초 기다리고, 잠금 획득 후 시간을 다시 측정해 대기 시간도 원래 한도에서 차감한다. 잠금 안의 기록 실패는 재시도하지 않고 마감도 갱신하지 않는다. 중단된 서비스 근거는 보존한다. 실행기만 수정하면 이전 실행기 버전에 묶인 실행 계약은 과거 기록이 되며, 현재 검증된 코드 근거는 작업자 재실행 없이 명시적으로 재확인할 수 있다. 별도의 제한된 감시 전용 계약으로 서비스 복구를 시험하며, 이전 계약은 덮어쓰거나 연장하지 않는다.
+실제 두 작업 전달은 완료됐으나 이후 감시에서 감독기와 실행기가 같은 시간 기록에 동시에 접근하는 문제가 드러났다. 시간 기록은 다른 기록 담당자가 잠금을 잠시 보유하면 최대1초 기다리고, 잠금 획득 후 시간을 다시 측정해 대기 시간도 원래 한도에서 차감한다. 잠금 안의 기록 실패는 재시도하지 않고 마감도 갱신하지 않는다. 중단된 서비스 근거는 보존한다. 실행기만 수정하면 이전 실행기 버전에 묶인 실행 계약은 과거 기록이 되며, 현재 검증된 코드 근거는 작업자 재실행 없이 명시적으로 재확인할 수 있다. 별도의 제한된 감시 전용 계약으로 서비스 복구를 시험하며, 새 상주 실행기는 이처럼 현재 유효하고 명시적으로 재확인된 완료 후보를 감시할 수 있지만, 실행기 변경 후 대기·미완료·미검증 작업은 계속 차단한다. 이전 계약은 덮어쓰거나 연장하지 않는다.

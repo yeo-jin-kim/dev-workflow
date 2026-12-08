@@ -63,7 +63,16 @@ class Resident:
                 else:
                     if (self.folder/'allocation.json').exists():raise ValueError('Resident journal missing; no renewed allowance')
                     # All jobs already own their immutable individual allowances.
-                    for key in self.cfg.get('work_items',[]):jobs.load(key)
+                    for key in self.cfg.get('work_items',[]):
+                        item,state,_,_,_=jobs.load(key,allow_controller_change=True)
+                        if state['authority']['controller']!=self.binding['controller']:
+                            observed=jobs.status(key);certificate=observed.get('controller_revalidation')
+                            if (state['status']!='awaiting_human_retest' or observed.get('status')!='awaiting_human_retest'
+                                    or not observed.get('canRetest') or not isinstance(certificate,dict)
+                                    or certificate.get('schema_version')!=1
+                                    or certificate.get('binding')!=jobs.revalidation_binding(item,state,self.binding['controller'])):
+                                raise ValueError('Only current explicitly recertified completed proof may be monitored after controller changes')
+                            # This exception is monitoring-only; queued/incomplete work stays blocked.
                     if self.cfg.get('sequences'):
                         import goal_sequence
                         for key in self.cfg['sequences']:goal_sequence.load(key)
