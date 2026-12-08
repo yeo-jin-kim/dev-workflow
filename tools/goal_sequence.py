@@ -27,7 +27,10 @@ def model(path):
         name=task.get('id','')
         if not re.fullmatch('[A-Za-z0-9_-]{1,80}',name) or name in names or task.get('advance_on','human_pass') not in {'human_pass','verified_delivery'}:
             raise ValueError('Unique task IDs and explicit advancement gates required')
+        predecessor=task.get('baseline_from')
+        if predecessor is not None and (not resolved or predecessor!=resolved[-1]['id']):raise ValueError('Chained baseline must name the immediately preceding approved task')
         names.add(name);policy,route,target,authority=jobs.configuration(task['policy'],task['request']['route'])
+        if predecessor is not None and str(target)!=resolved[-1]['target']:raise ValueError('Chained baseline requires the same target checkout')
         request=task['request']
         if set(request)!={'incidentId','route','summary','payload'} or not re.fullmatch('[A-Za-z0-9_-]{1,100}',request['incidentId']) or not isinstance(request['payload'],dict) or not isinstance(request['summary'],str) or not 1<=len(request['summary'].strip())<=8000:
             raise ValueError('Fixed bounded incident request required')
@@ -95,7 +98,7 @@ def verified(task, result, completed=None):
         raise ValueError('Completed candidate binding changed: '+task['id'])
     note=result.get('retest')
     if note is not None and not isinstance(note,dict):raise ValueError('Invalid human test record')
-    if note is not None and (note.get('decision')!='pass' or any(note.get(k)!=result.get(k) for k in ['source_sha','candidate_digest'])):
+    if note is not None and (note.get('guide_stale') or note.get('decision')!='pass' or any(note.get(k)!=result.get(k) for k in ['source_sha','candidate_digest'])):
         raise ValueError('Negative, invalid or stale human test: '+task['id'])
     needs_human=task.get('advance_on','human_pass')=='human_pass' or bool(completed and completed.get('had_human'))
     if needs_human and not note:
@@ -104,11 +107,67 @@ def verified(task, result, completed=None):
     return True
 
 
+def seal_completion(out,task,entry):
+    result={'entry':dict(entry),'report_sha256':hashlib.sha256(Path(entry['report']).read_bytes()).hexdigest()}
+    if task.get('baseline_from') or any(t.get('baseline_from')==task['id'] for t in read(out/'approval.json')['tasks']):
+        _,state,_,_,target=jobs.load(entry['job_id'])
+        result.update(job_state_sha256=hashlib.sha256((jobs.location(entry['job_id'])/'state.json').read_bytes()).hexdigest(),
+                      proof=dict(state['proof']),tree=git(target,'rev-parse',entry['source_sha']+'^{tree}'))
+    save(out/(task['id']+'.completion.json'),result,exclusive=True)
+
+
+def dispatch_binding(out,task,entry):
+    if entry.get('job_id')!=task['job_id']:raise ValueError('Allocated job identity differs from approved task')
+    claim=read(out/(task['id']+'.dispatch.json'))
+    if claim.get('job_id')!=task['job_id']:raise ValueError('Dispatch claim identity differs from approved task')
+
+
 def completed_task(out, task, entry):
+    if entry.get('job_id')!=task['job_id'] or entry.get('phase')!='completed':raise ValueError('Completed job identity differs from approved task')
+    dispatch_binding(out,task,entry)
     completion=read(out/(task['id']+'.completion.json'))
     if completion.get('entry')!=entry:raise ValueError('Completed task evidence changed')
     if hashlib.sha256(Path(entry['report']).read_bytes()).hexdigest()!=completion['report_sha256']:raise ValueError('Completed report changed')
-    verified(task,jobs.status(entry['job_id']),entry)
+    try:
+        verified(task,jobs.status(entry['job_id']),entry)
+        return
+    except ValueError as error:
+        if not str(error).startswith(('Candidate source changed','Candidate commit changed')):raise
+        # Only an allocated, explicitly chained successor can explain a moved checkout.
+        approval=read(out/'approval.json');tasks=approval['tasks'];index=next(i for i,t in enumerate(tasks) if t['id']==task['id'])
+        successors=tasks[index+1:];previous=task['id'];latest=None
+        for successor in successors:
+            if successor.get('baseline_from')!=previous:break
+            next_entry=read(out/'state.json')['tasks'].get(successor['id'])
+            if not next_entry:break
+            if next_entry.get('job_id')!=successor['job_id'] or next_entry.get('phase') not in {'allocated','completed'}:raise ValueError('Successor identity/phase differs from approved allocation')
+            if latest and latest[1]['phase']!='completed':raise ValueError('An unfinished intermediate successor cannot advance')
+            dispatch_binding(out,successor,next_entry)
+            _,allocated,request,_,_=jobs.load(next_entry['job_id'])
+            if request!=successor['request'] or allocated['policy']!=successor['policy'] or allocated['target']!=successor['target'] or allocated['deadline']>approval['deadline']:raise ValueError('Successor submission differs from approved scope')
+            latest=(successor,next_entry);previous=successor['id']
+            if next_entry['phase']=='completed':completed_task(out,successor,next_entry)
+        if not latest or not completion.get('job_state_sha256'):raise ValueError('Unapproved completed-candidate movement')
+        current=jobs.status(latest[1]['job_id'])
+        if current.get('status')!='awaiting_human_retest' or not current.get('canRetest'):raise ValueError('Successor has no current verified proof')
+        # Negative/stale notes still stop a chain, even when human advancement was optional.
+        ready=verified(latest[0],current,latest[1] if latest[1]['phase']=='completed' else None)
+        if latest[1]['phase']=='completed' and not ready:raise ValueError('Completed successor still requires human outcome')
+        folder,state,_,_,target=jobs.load(entry['job_id'])
+        if hashlib.sha256((folder/'state.json').read_bytes()).hexdigest()!=completion['job_state_sha256'] or state.get('proof')!=completion.get('proof'):raise ValueError('Historical job state changed')
+        for name,digest in completion['proof'].items():
+            path=Path(name)
+            if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=digest:raise ValueError('Historical raw proof changed')
+        if git(target,'rev-parse',entry['source_sha']+'^{tree}')!=completion['tree'] or git(target,'merge-base',entry['source_sha'],current['source_sha'])!=entry['source_sha']:raise ValueError('Successor is not the verified candidate descendant')
+        old=dict(state,canRetest=True)
+        note=folder/'retest.json'
+        if note.exists():
+            old['retest']=read(note)
+            if old['retest'].get('review_guide_digest'):
+                import human_review
+                guide=human_review.resolve(entry['job_id'],read(Path(entry['report'])))
+                if guide.get('digest')!=old['retest']['review_guide_digest'] or guide['status']!='current':old['retest']=dict(old['retest'],guide_stale=True)
+        verified(task,old,entry)  # Historical sequence continuity only; never retest/merge authority.
 
 
 def run(key):
@@ -125,6 +184,12 @@ def run(key):
                 claim=out/(name+'.dispatch.json')
                 if not entry:
                     expected=a['baselines'][name]
+                    if task.get('baseline_from'):
+                        predecessor=s['tasks'].get(task['baseline_from'])
+                        if not predecessor or predecessor['phase']!='completed':raise ValueError('Verified predecessor required')
+                        previous=next(t for t in a['tasks'] if t['id']==task['baseline_from'])
+                        completed_task(out,previous,predecessor)
+                        expected={'head':predecessor['source_sha'],'digest':predecessor['candidate_digest'],'branch':predecessor.get('source_branch') or a['baselines'][name]['branch']}
                     override=out/(name+'.baseline.json')
                     if override.exists():
                         grant=read(override)
@@ -134,15 +199,17 @@ def run(key):
                     if claim.exists():return stop(out,s,'interrupted','Ambiguous task allocation; do not replay: '+name)
                     save(claim,{'job_id':task['job_id'],'at':time.time()},exclusive=True)
                     result=jobs.submit(task['policy'],task['request'],deadline=a['deadline'])
+                    if result.get('id')!=task['job_id']:raise ValueError('Submitted job identity differs from approved task')
                     entry={'phase':'allocated','job_id':result['id']};s['tasks'][name]=entry;save(out/'state.json',s)
+                dispatch_binding(out,task,entry)
                 result=jobs.run(entry['job_id'])
                 # Waiting/review/execution all consume the same original window.
                 load(key)
                 if not verified(task,result):
                     return stop(out,s,'awaiting_human_retest','Test the current candidate before continuing: '+name)
-                entry.update(phase='completed',source_sha=result['source_sha'],candidate_digest=result['candidate_digest'],report=result.get('report'),had_human=bool(result.get('retest')),at=time.time())
+                entry.update(phase='completed',source_branch=result.get('source_branch'),source_sha=result['source_sha'],candidate_digest=result['candidate_digest'],report=result.get('report'),had_human=bool(result.get('retest')),at=time.time())
                 report=Path(entry['report'])
-                save(out/(name+'.completion.json'),{'entry':entry,'report_sha256':hashlib.sha256(report.read_bytes()).hexdigest()},exclusive=True)
+                seal_completion(out,task,entry)
                 save(out/'state.json',s)
             return stop(out,s,'completed','All explicitly approved goals delivered; merge decisions remain separate')
         except (ValueError,OSError,KeyError,TypeError,TimeoutError) as error:
@@ -155,6 +222,7 @@ def authorize_baseline(key,name,reference):
     out=folder(key)
     with lock(out/'dispatch.lock'):
         out,a,s=load(key);task=next((t for t in a['tasks'] if t['id']==name),None)
+        if task and task.get('baseline_from'):raise ValueError('Chained baselines are fixed to the verified predecessor')
         if not task or name in s['tasks'] or (out/(name+'.dispatch.json')).exists():raise ValueError('Only an unallocated next task baseline can be authorized')
         index=a['tasks'].index(task)
         if any(s['tasks'].get(t['id'],{}).get('phase')!='completed' for t in a['tasks'][:index]):raise ValueError('Previous goals must finish before next baseline approval')

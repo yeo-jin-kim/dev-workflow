@@ -83,6 +83,9 @@ def make_server(folder,port=0,queue=None):
                 self.guard();route=urlsplit(self.path).path
                 if route=='/':self.send(200,Path(__file__).with_name('handoff_console.html').read_bytes(),'text/html; charset=utf-8');return
                 if route=='/api/session':self.send(200,{'token':token});return
+                if route=='/api/operations':
+                    import workflow_health
+                    self.send(200,workflow_health.summary());return
                 if route=='/api/notifications':
                     notifications=h.ROOT/'.local/notifications'
                     self.send(200,sorted([h.read(p) for p in notifications.glob('*.json') if re.fullmatch('[a-f0-9]{64}',p.stem)],key=lambda v:v['at'],reverse=True)[:100]);return
@@ -108,7 +111,13 @@ def make_server(folder,port=0,queue=None):
                 if route=='/api/items':self.send(200,[dict({k:v[k] for k in ('id','query','status')}, reviewCategory=category(v)) for v in entries]);return
                 if route.startswith('/api/items/'):
                     value=next((v for v in entries if v['id']==route.removeprefix('/api/items/')),None)
-                    if value is not None:self.send(200,present(value));return
+                    if value is not None:
+                        value=present(value)
+                        if value.get('kind')=='work_item' and value.get('report'):
+                            import human_review
+                            value['humanReview']=human_review.resolve(value['id'],value['report'])
+                            if not value.get('canRetest') and value['humanReview']['status']=='current':value['humanReview']['status']='historical'
+                        self.send(200,value);return
                 raise ValueError('Unknown endpoint.')
             except PermissionError as e:self.send(403,{'error':str(e)})
             except (ValueError,OSError,KeyError,StopIteration) as e:self.send(409,{'error':str(e)})

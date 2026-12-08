@@ -1,5 +1,7 @@
 """Bounded resident dispatch for explicitly approved existing work items only."""
 import argparse
+import fcntl
+import os
 import hashlib
 import json
 from pathlib import Path
@@ -33,6 +35,7 @@ def configuration(path):
             or not isinstance(cfg.get('authorization_reference'), str) or not cfg['authorization_reference'].strip()
             or not re.fullmatch('[A-Za-z0-9_-]{1,80}', cfg.get('id', ''))):
         raise ValueError('Enabled operator-owned resident grant required')
+    if 'desktop_notifications' in cfg and type(cfg['desktop_notifications']) is not bool:raise ValueError('Explicit boolean desktop notification option required')
     keys=cfg.get('work_items',[]);sequences=cfg.get('sequences',[])
     if not isinstance(keys,list) or not isinstance(sequences,list) or not (keys or sequences) or len(keys)+len(sequences)>20 or len(keys)!=len(set(keys)) or len(sequences)!=len(set(sequences)):
         raise ValueError('Explicit list of at most 20 existing work items required')
@@ -125,21 +128,47 @@ class Resident:
         save(self.folder/'attention.json',self.last_failure)
         if emit:notify(key,event['status'],str(path))
 
-    def run(self, once=False):
+    def flush_notifications(self):
+        if not self.cfg.get('desktop_notifications'):return
+        try:
+            identities=set(self.cfg.get('work_items',[]))|set(self.cfg.get('sequences',[]))|{self.cfg['id']}
+            for key in self.cfg.get('sequences',[]):
+                import goal_sequence
+                value=read(goal_sequence.folder(key)/'approval.json')
+                identities.update(t['job_id'] for t in value['tasks'])
+            import desktop_notifications
+            desktop_notifications.flush(identities,self.record['created_at'])
+        except (ValueError,OSError,KeyError,TypeError) as error:
+            save(self.folder/'notification-error.json',{'reason':str(error),'at':time.time()})
+
+    def run(self, once=False, lease_fd=None):
+        lease=self.folder/'service.lock'
+        fd=os.open(lease,os.O_CREAT|os.O_RDWR,0o600) if lease_fd is None else lease_fd
+        try:
+            observed=os.fstat(fd);expected=lease.stat()
+            if (observed.st_dev,observed.st_ino)!=(expected.st_dev,expected.st_ino):raise ValueError('Invalid inherited resident lease')
+            try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:raise ValueError('Resident process already owns the lifetime lease')
+            return self._run(once)
+        finally:os.close(fd)
+
+    def _run(self, once=False):
         save(self.folder/'service.json',{'status':'running','at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
         try:
             while self.tick():
+                self.flush_notifications()
                 if once:return
                 time.sleep(self.cfg.get('poll_seconds',3))
         except (ValueError,OSError,KeyError,TypeError,TimeoutError) as error:
             self.failure(self.cfg['id'],error)
         finally:
+            self.flush_notifications()
             save(self.folder/'service.json',{'status':self.last_failure['status'] if self.last_failure else 'stopped','failure':self.last_failure,'at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
 
 
 def cli():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','stop','status']);p.add_argument('--config',required=True);p.add_argument('--once',action='store_true');a=p.parse_args()
-    if a.action=='run':Resident(a.config).run(a.once);return
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['run','stop','status']);p.add_argument('--config',required=True);p.add_argument('--once',action='store_true');p.add_argument('--lease-fd',type=int);a=p.parse_args()
+    if a.action=='run':Resident(a.config).run(a.once,a.lease_fd);return
     _,cfg=configuration(a.config);folder=ROOT/'.local/residents'/cfg['id']
     if a.action=='stop':
         folder.mkdir(parents=True,exist_ok=True);save(folder/'stop',{'at':time.time()});return

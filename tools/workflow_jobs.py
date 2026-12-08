@@ -46,6 +46,7 @@ def configuration(path, route):
         raise ValueError('No approved route; contract/scope decision required')
     for key, cap in [('total_seconds', 3600), ('max_cycles', 5)]:
         if type(selected.get(key)) is not int or not 1 <= selected[key] <= cap:raise ValueError('Bounded route limits required')
+    if 'require_review_guide' in selected and type(selected['require_review_guide']) is not bool:raise ValueError('Boolean review guide policy required')
     files = [path];engine = selected['engine']
     if engine in {'delivery', 'quality_delivery'}:
         project_path = control_file(selected['project'], 'projects');project = read(project_path)
@@ -56,6 +57,9 @@ def configuration(path, route):
             raise ValueError('Fresh W1 branch/report project required')
         target = (ROOT / project['root']).resolve();files += [project_path, contract_path]
         files += [Path(p).resolve(strict=True) for p in project.get('protected_files', [])]
+        if project.get('human_review_guide'):
+            import human_review
+            guide=control_file(project['human_review_guide'],'projects');human_review.validate(read(guide));files.append(guide)
         if engine == 'quality_delivery':
             import quality_improvement as q
             qp = control_file(selected['quality_policy'], 'projects');qc,qt,_,protected = q.policy(qp)
@@ -192,7 +196,12 @@ def status(key):
         result['reason']=((state.get('reason') or '')+' '+warning).strip()
     if validated:result['controller_revalidation']=attestation
     note=folder/'retest.json'
-    if note.exists():result['retest']=read(note)
+    if note.exists():
+        result['retest']=read(note)
+        if result['retest'].get('review_guide_digest') and state.get('report'):
+            import human_review
+            guide=human_review.resolve(key,read(private(state['report'])))
+            if guide.get('digest')!=result['retest']['review_guide_digest'] or guide['status']!='current':result['retest']=dict(result['retest'],guide_stale=True)
     # Live engine phase is informational, never acceptance or dispatch authority.
     engine=folder/'delivery/state.json'
     if state['status'] in {'running','quality_improving','delivering'} and engine.exists():result['engine_phase']=read(engine).get('status')
@@ -260,8 +269,16 @@ def retest(key,decision,reason,expected_binding=None):
         if expected_binding is not None:
             from review_presentation import binding
             if expected_binding != binding(read(private(state['report']))):raise ValueError('Reviewed revision changed; reload before saving')
+        guide_digest=None
+        if decision=='pass':
+            _,_,_,route,_=load(key,allow_controller_change=True)
+            if route.get('require_review_guide'):
+                import human_review
+                guide=human_review.resolve(key,read(private(state['report'])))
+                if guide['status']!='current':raise ValueError('Current task-specific human guide required before pass')
+                guide_digest=guide['digest']
         note={'work_item':key,'decision':decision,'reason':reason.strip(),'candidate_digest':state['candidate_digest'],
-              'source_sha':state.get('source_sha'),'controller_digest':manifest(ROOT)['digest'],'at':time.time(),'merge_authorized':False}
+              'review_guide_digest':guide_digest,'source_sha':state.get('source_sha'),'controller_digest':manifest(ROOT)['digest'],'at':time.time(),'merge_authorized':False}
         history=folder/'notes';history.mkdir(exist_ok=True);save(history/(str(time.time_ns())+'.json'),note,exclusive=True);save(folder/'retest.json',note)
         return note
 

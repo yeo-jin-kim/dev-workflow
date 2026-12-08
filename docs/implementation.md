@@ -1157,6 +1157,10 @@ The inline patch uses the verified task baseline when available, so inherited br
 
 Review readability update: body text uses 1.8 line spacing, wider paragraph/card spacing and a bounded reading width. Original development instructions and file statistics are collapsed reference sections; instructions are separated into sentence paragraphs without rewriting their text. This is presentation only and changes no approval or evidence policy. Verified by browser inspection; existing presentation/handoff regressions are run separately.
 
+## Operational cycle — 2026-12-07
+
+Implemented revision-bound bilingual human review guides, optional required-guide pass gates, explicit same-checkout predecessor baselines with sealed historical proof, bounded resident restart/stop/resume support, read-only operational counts, and approved verification replays with local recurrence notices. See [operational design](07-operational-cycle.md). Actual activation, live experiments, tests and CI are recorded separately; implementation does not imply human acceptance, OS startup, source installation or unlimited execution.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2129,3 +2133,7 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 인라인 변경은 검증된 작업 시작 버전을 우선 사용하여 이전 브랜치 변경이 이번 작업을 가리지 않도록 한다. 별도 변경 비교 링크는 전체 병합 기준의 범위를 유지한다.
 
 검토 가독성 개선: 본문 줄 간격을 1.8로 넓히고 문단·카드 간격과 읽기 폭을 조정했다. 원래 개발 지시문과 파일 통계는 접힌 참고 영역으로 분리하며, 지시문은 내용을 다시 쓰지 않고 문장별 문단으로 나눈다. 표시만 변경하며 승인·근거 정책은 바꾸지 않는다. 브라우저에서 확인하고 기존 표시·인계 회귀 검사는 별도로 실행한다.
+
+## 운영 사이클 — 2026-12-07
+
+버전에 연결된 영문·한글 휴먼 검토 가이드, 선택적인 가이드 필수 통과 게이트, 봉인된 과거 근거를 이용하는 같은 작업 폴더의 명시적 선행 기준, 제한된 상주 실행 재시작·중지·재개, 읽기 전용 운영 집계, 로컬 재발 알림을 남기는 승인된 검증 전용 회귀 재실행을 구현했다. [운영 설계](07-operational-cycle.md)를 참고한다. 실제 활성화·모델 실험·검사·CI는 별도로 기록하며 구현만으로 휴먼 수락·OS 시작·원문 반영·무제한 실행을 의미하지 않는다.

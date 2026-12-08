@@ -9,7 +9,7 @@ def category(item):
     if item.get('canRetest'):
         note = item.get('retest') or {}
         report = item.get('report') or {}
-        if (report.get('source_sha') and report.get('reviewed_digest') and note.get('decision') == 'pass' and note.get('source_sha') == report.get('source_sha')
+        if (report.get('source_sha') and report.get('reviewed_digest') and not note.get('guide_stale') and note.get('decision') == 'pass' and note.get('source_sha') == report.get('source_sha')
                 and (note.get('candidate_digest') if item.get('kind') == 'work_item' else note.get('candidate_digest', report.get('reviewed_digest'))) == report.get('reviewed_digest')):
             return 'reviewed'
         return 'review'

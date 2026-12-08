@@ -29,6 +29,14 @@ def validated_delivery(folder,state,delivery):
                     source_sha=report['source_sha'],source_branch=report['source_branch'],target_sha=report['target_sha'],
                     review_instructions='Inspect the contract, diff and actual validation in the candidate report. Record pass, changes_requested or hold; this does not authorize merge. / 계약·변경·실제 검증을 확인하고 통과·수정 요청·보류를 기록하세요. 병합 승인은 별도입니다.')
 
+    project=delivery.project
+    if project.get('human_review_guide'):
+        import human_review
+        human_review.attach(state['id'],project['human_review_guide'],'Approved project human review template, bound to the verified delivery')
+    if project.get('quality_incident'):
+        import workflow_health
+        workflow_health.record(state['id'],project['quality_incident'],'Verified delivery observation from approved project; owner retest remains separate')
+
 
 def deliver(folder,state,route,target,quality=False):
     from delivery_loop import Delivery
