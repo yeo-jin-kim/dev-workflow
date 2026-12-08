@@ -86,6 +86,12 @@ Review readability update: body text uses 1.8 line spacing, wider paragraph/card
 
 Implemented revision-bound bilingual human review guides, optional required-guide pass gates, explicit same-checkout predecessor baselines with sealed historical proof, bounded resident restart/stop/resume support, read-only operational counts, and approved verification replays with local recurrence notices. See [operational design](07-operational-cycle.md). Actual activation, live experiments, tests and CI are recorded separately; implementation does not imply human acceptance, OS startup, source installation or unlimited execution.
 
+
+
+### Clock contention correction — 2026-12-07
+
+The live two-task delivery completed, but subsequent monitoring exposed concurrent supervisor/runner access to the same clock watermark. Clock bookkeeping now waits at most one second for a cooperating writer, then samples time after acquiring the lock so waiting consumes the original allowance. It never retries a guarded write failure or renews a deadline. Interrupted service evidence remains preserved. A controller-only correction makes older controller-bound runtime grants historical; current verified code proof can be explicitly revalidated without rerunning workers, and a fresh bounded monitoring-only grant tests service recovery. No old grant is rewritten or extended.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -158,3 +164,8 @@ Implemented revision-bound bilingual human review guides, optional required-guid
 ## 운영 사이클 — 2026-12-07
 
 버전에 연결된 영문·한글 휴먼 검토 가이드, 선택적인 가이드 필수 통과 게이트, 봉인된 과거 근거를 이용하는 같은 작업 폴더의 명시적 선행 기준, 제한된 상주 실행 재시작·중지·재개, 읽기 전용 운영 집계, 로컬 재발 알림을 남기는 승인된 검증 전용 회귀 재실행을 구현했다. [운영 설계](07-operational-cycle.md)를 참고한다. 실제 활성화·모델 실험·검사·CI는 별도로 기록하며 구현만으로 휴먼 수락·OS 시작·원문 반영·무제한 실행을 의미하지 않는다.
+
+
+### 시간 기록 잠금 충돌 수정 — 2026-12-07
+
+실제 두 작업 전달은 완료됐으나 이후 감시에서 감독기와 실행기가 같은 시간 기록에 동시에 접근하는 문제가 드러났다. 시간 기록은 다른 기록 담당자가 잠금을 잠시 보유하면 최대1초 기다리고, 잠금 획득 후 시간을 다시 측정해 대기 시간도 원래 한도에서 차감한다. 잠금 안의 기록 실패는 재시도하지 않고 마감도 갱신하지 않는다. 중단된 서비스 근거는 보존한다. 실행기만 수정하면 이전 실행기 버전에 묶인 실행 계약은 과거 기록이 되며, 현재 검증된 코드 근거는 작업자 재실행 없이 명시적으로 재확인할 수 있다. 별도의 제한된 감시 전용 계약으로 서비스 복구를 시험하며, 이전 계약은 덮어쓰거나 연장하지 않는다.

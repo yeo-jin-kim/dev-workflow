@@ -80,6 +80,12 @@ claim, unconditional retry, automatic production rollback, or unlimited schedule
 is implemented. OS loading and actual two-goal model runs must be reported only
 when their own receipts exist; synthetic tests are not live model experiments.
 
+
+
+### Clock contention correction — 2026-12-07
+
+The live two-task delivery completed, but subsequent monitoring exposed concurrent supervisor/runner access to the same clock watermark. Clock bookkeeping now waits at most one second for a cooperating writer, then samples time after acquiring the lock so waiting consumes the original allowance. It never retries a guarded write failure or renews a deadline. Interrupted service evidence remains preserved. A controller-only correction makes older controller-bound runtime grants historical; current verified code proof can be explicitly revalidated without rerunning workers, and a fresh bounded monitoring-only grant tests service recovery. No old grant is rewritten or extended.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -155,3 +161,8 @@ when their own receipts exist; synthetic tests are not live model experiments.
 필요하다. 이메일·원격 알림 전달·모델 품질 주장·무조건 재시도·자동 운영 되돌림·
 무제한 스케줄러는 구현하지 않는다. OS 서비스 로딩과 실제 두 목표 모델 실행은
 해당 실행 기록이 있을 때만 보고한다. 합성 검사는 실제 모델 실험이 아니다.
+
+
+### 시간 기록 잠금 충돌 수정 — 2026-12-07
+
+실제 두 작업 전달은 완료됐으나 이후 감시에서 감독기와 실행기가 같은 시간 기록에 동시에 접근하는 문제가 드러났다. 시간 기록은 다른 기록 담당자가 잠금을 잠시 보유하면 최대1초 기다리고, 잠금 획득 후 시간을 다시 측정해 대기 시간도 원래 한도에서 차감한다. 잠금 안의 기록 실패는 재시도하지 않고 마감도 갱신하지 않는다. 중단된 서비스 근거는 보존한다. 실행기만 수정하면 이전 실행기 버전에 묶인 실행 계약은 과거 기록이 되며, 현재 검증된 코드 근거는 작업자 재실행 없이 명시적으로 재확인할 수 있다. 별도의 제한된 감시 전용 계약으로 서비스 복구를 시험하며, 이전 계약은 덮어쓰거나 연장하지 않는다.
