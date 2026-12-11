@@ -1173,6 +1173,9 @@ The live two-task delivery completed, but subsequent monitoring exposed concurre
 
 An explicit `evidence_only` resident may watch preserved completed-delivery artifacts after a target checkout advances. It checks allocation/authority, every captured proof hash and report binding, but never certifies the current target, permits retest, dispatches a worker or executes a goal sequence. This permits native service lifecycle verification without reverting ongoing development or relabeling old code as current. Existing deadlines, acceptance and execution gates remain unchanged.
 
+
+Native lifecycle trial at implementation commit `9252b53` passed on 2026-12-11 in 21.75 seconds, within the separately approved 300-second monitoring grant. After supervisor SIGKILL, the original child survived and its lease prevented a duplicate; durable stop/resume restored exactly one resident. Original deadline, allocation hashes, work-item state hashes and repair-cycle counts were unchanged; zero workers were started. Final stop and LaunchAgent unloading succeeded. Raw results are preserved in `.local/operational-cycle/lifecycle-drill-result.json`. This is service lifecycle evidence, not current-CoRA or model-semantic acceptance. This result entry changes documentation only.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2159,3 +2162,5 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ### 근거 전용 생명주기 검증 — 2026-12-11
 
 명시적인 `evidence_only` 상주 실행기는 대상 작업 폴더의 후속 개발 이후에도 보존된 완료 전달 근거를 감시할 수 있다. 배정·권위 입력, 수집한 모든 근거 해시와 보고서 결합을 확인하지만 현재 대상의 검증이나 휴먼 재시험을 허용하지 않으며, 작업자나 목표 순서를 실행하지 않는다. 진행 중인 개발을 되돌리거나 이전 코드를 현재 버전으로 바꾸어 표시하지 않고 실제 서비스 생명주기를 검증하기 위한 기능이다. 기존 마감·수락·실행 게이트는 유지한다.
+
+구현 커밋 `9252b53`의 실제 생명주기 시험은 2026-12-11에 별도 승인된 감시 300초 안에서 21.75초 만에 통과했다. 감독기 SIGKILL 이후 기존 자식이 살아 있었고 생명주기 잠금이 중복 실행을 막았으며, 영속 중지·재개 후에도 상주 실행기는 정확히1개였다. 기존 마감·배정 해시·작업 상태 해시·수정 횟수는 유지됐고 작업자 실행은0회였다. 마지막 정지와 LaunchAgent 해제도 성공했다. 원시 결과는 `.local/operational-cycle/lifecycle-drill-result.json`에 보존한다. 서비스 생명주기 근거이며 현재 CoRA나 모델 의미 품질 수락을 뜻하지 않는다. 이 결과 기록은 문서만 변경한다.
