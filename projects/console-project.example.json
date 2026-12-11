@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "name": "CoRA / 코라",
+  "target": "../cora",
+  "max_seconds": 3600,
+  "max_cycles": 5,
+  "planning_seconds": 300,
+  "allowed_prefixes": [
+    "src/",
+    "tests/",
+    "docs/",
+    "README.md"
+  ],
+  "context_files": [
+    "docs/foundations/00-conceptual-foundation.md",
+    "docs/00-master-design.md",
+    "docs/implementation/00-documentation-maintenance.md"
+  ],
+  "checks": [
+    [
+      "python3",
+      "-m",
+      "pytest",
+      "-q"
+    ],
+    [
+      "git",
+      "diff",
+      "--check"
+    ]
+  ],
+  "browser_limit": "Fourteen source-plan/request UI regressions only; goal-specific behavior still needs explicit criteria and human review. / 원문 계획·요청 UI 회귀14개이며 목표별 기능은 별도 완료 조건·휴먼 검토가 필요합니다.",
+  "browser": {
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "prepare": [
+      "python3",
+      "/ABSOLUTE/dev-workflow/contracts/cora/evaluations/source-review/prepare.py",
+      "{target}",
+      "{evidence}/browser",
+      "request"
+    ],
+    "validate": [
+      "python3",
+      "/ABSOLUTE/dev-workflow/contracts/cora/evaluations/source-review/validate.py",
+      "{evidence}/browser",
+      "{target}",
+      "request"
+    ],
+    "result_file": "browser-result.json",
+    "validator_outputs": [
+      "evaluation-report.json"
+    ]
+  },
+  "delivery": {
+    "repository": "yeo-jin-kim/cora",
+    "remote": "origin",
+    "base": "main",
+    "required_gates": [
+      {
+        "workflow": "Test",
+        "job": "test",
+        "event": "push"
+      }
+    ]
+  },
+  "dependency_roots": [
+    "../cora-flow"
+  ],
+  "protected_files": [],
+  "documentation_policy": "docs/implementation/00-documentation-maintenance.md",
+  "decision_record": "docs/implementation/decisions.json"
+}

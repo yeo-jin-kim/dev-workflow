@@ -1176,6 +1176,12 @@ An explicit `evidence_only` resident may watch preserved completed-delivery arti
 
 Native lifecycle trial at implementation commit `9252b53` passed on 2026-12-11 in 21.75 seconds, within the separately approved 300-second monitoring grant. After supervisor SIGKILL, the original child survived and its lease prevented a duplicate; durable stop/resume restored exactly one resident. Original deadline, allocation hashes, work-item state hashes and repair-cycle counts were unchanged; zero workers were started. Final stop and LaunchAgent unloading succeeded. Raw results are preserved in `.local/operational-cycle/lifecycle-drill-result.json`. This is service lifecycle evidence, not current-CoRA or model-semantic acceptance. This result entry changes documentation only.
 
+
+
+## Goal development console — 2026-12-11
+
+The existing review server now serves `/develop` with an operator-owned `--goals-profile`: goal entry, read-only AI contract drafting, explicit design answers/revisions, exact-hash execution approval, existing bounded delivery-engine integration, concise current results and private hash-linked history. Commands/evaluators/publication come from the registered profile, not goal text. Approval includes original waiting time; inherited baseline publication requires explicit acknowledgement. Interrupted/changed work is not silently restarted. Follow-up drafts retain owner directions but require new approval. See [design and operation](08-goal-development-console.md). Native observations and exact CI receipts remain separate from synthetic tests.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2164,3 +2170,8 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 명시적인 `evidence_only` 상주 실행기는 대상 작업 폴더의 후속 개발 이후에도 보존된 완료 전달 근거를 감시할 수 있다. 배정·권위 입력, 수집한 모든 근거 해시와 보고서 결합을 확인하지만 현재 대상의 검증이나 휴먼 재시험을 허용하지 않으며, 작업자나 목표 순서를 실행하지 않는다. 진행 중인 개발을 되돌리거나 이전 코드를 현재 버전으로 바꾸어 표시하지 않고 실제 서비스 생명주기를 검증하기 위한 기능이다. 기존 마감·수락·실행 게이트는 유지한다.
 
 구현 커밋 `9252b53`의 실제 생명주기 시험은 2026-12-11에 별도 승인된 감시 300초 안에서 21.75초 만에 통과했다. 감독기 SIGKILL 이후 기존 자식이 살아 있었고 생명주기 잠금이 중복 실행을 막았으며, 영속 중지·재개 후에도 상주 실행기는 정확히1개였다. 기존 마감·배정 해시·작업 상태 해시·수정 횟수는 유지됐고 작업자 실행은0회였다. 마지막 정지와 LaunchAgent 해제도 성공했다. 원시 결과는 `.local/operational-cycle/lifecycle-drill-result.json`에 보존한다. 서비스 생명주기 근거이며 현재 CoRA나 모델 의미 품질 수락을 뜻하지 않는다. 이 결과 기록은 문서만 변경한다.
+
+
+## 목표 기반 개발 콘솔 — 2026-12-11
+
+기존 검토 서버에 운영자 소유 `--goals-profile`을 연결하면 `/develop`에서 목표 입력·읽기 전용 AI 계약 작성·명시적 설계 답변/계약 갱신·정확한 해시의 실행 승인·기존 한도 지정 전달 실행기 연결·간단한 현재 결과·비공개 해시 연결 이력을 제공한다. 명령·평가자·게시 설정은 목표 문장이 아닌 등록 설정에서 가져온다. 승인 이후 대기도 원래 시간에 포함하고 기존 기준 커밋 게시에는 명시적 확인을 요구한다. 중단·변경 작업을 몰래 재시작하지 않는다. 후속 초안은 사용자 지시를 보존하되 새 승인이 필요하다. [설계·운영 안내](08-goal-development-console.md)를 참고한다. 실제 관찰·정확한 CI 기록과 합성 검사는 구분한다.
