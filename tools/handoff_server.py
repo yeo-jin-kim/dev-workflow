@@ -63,12 +63,13 @@ def queued_items(queue):
     return result
 
 
-def make_server(folder,port=0,queue=None,goals_profile=None):
+def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None):
     folder=h.private(folder);folder.mkdir(parents=True,exist_ok=True,mode=0o700)
     queue=h.private(queue or h.ROOT/'.local/quality-requests');token=secrets.token_urlsafe(32)
-    if goals_profile:
-        from development_console import Console
-        goals=Console(goals_profile)
+    from development_console import registered_projects
+    projects,default_project=registered_projects(goals_profile,goals_registry)
+    if projects:
+        goals=projects[default_project]
         access_file=goals.root/('access-'+hashlib.sha256(str(goals.path).encode()).hexdigest()+'.json')
         if not access_file.exists():
             from review_intake import durable
@@ -90,18 +91,26 @@ def make_server(folder,port=0,queue=None,goals_profile=None):
             if (supplied and supplied!=origin) or (post and supplied!=origin):raise PermissionError('Same-origin request required.')
             if self.path.startswith('/api/') and self.path!='/api/session' and not hmac.compare_digest(self.headers.get('X-Review-Token',''),token):raise PermissionError('Session expired; refresh the page.')
             route=urlsplit(self.path).path
-            if goals and (route=='/api/goal-project' or route=='/api/goals' or route.startswith('/api/goals/')):
+            if goals and (route in {'/api/goal-project','/api/goal-projects'} or route=='/api/goals' or route.startswith('/api/goals/')):
                 if not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):raise PermissionError('Operator access required; open the private startup link / 비공개 콘솔 실행 링크로 접속하세요')
+        def selected_project(self):
+            key=self.headers.get('X-Goal-Project',default_project)
+            if key not in projects:raise ValueError('Unknown registered project / 등록된 개발 대상을 선택하세요')
+            return key,projects[key]
         def do_GET(self):
             try:
                 self.guard();route=urlsplit(self.path).path
                 if route=='/':self.send(200,Path(__file__).with_name('handoff_console.html').read_bytes(),'text/html; charset=utf-8');return
                 if route=='/develop':self.send(200,Path(__file__).with_name('development_console.html').read_bytes(),'text/html; charset=utf-8');return
+                if route=='/api/goal-projects':
+                    self.send(200,{'default':default_project,'projects':[{'id':key,'name':app.cfg.get('name',key),'description':app.cfg.get('description','')} for key,app in projects.items()]});return
                 if route=='/api/goal-project':
-                    self.send(200,{'enabled':bool(goals),'name':goals.cfg.get('name','') if goals else '', 'max_seconds':goals.cfg['max_seconds'] if goals else 0,'max_cycles':goals.cfg['max_cycles'] if goals else 0});return
+                    if not projects:self.send(200,{'enabled':False,'name':'','max_seconds':0,'max_cycles':0});return
+                    key,app=self.selected_project()
+                    self.send(200,{'enabled':True,'id':key,'name':app.cfg.get('name',key),'description':app.cfg.get('description',''),'max_seconds':app.cfg['max_seconds'],'max_cycles':app.cfg['max_cycles']});return
                 if route=='/api/goals' or route.startswith('/api/goals/'):
                     if not goals:raise ValueError('Goal console project is not configured / 프로젝트 설정이 필요합니다')
-                    self.send(200,goals.listing() if route=='/api/goals' else goals.view(route.removeprefix('/api/goals/')));return
+                    key,app=self.selected_project();self.send(200,app.listing() if route=='/api/goals' else dict(app.view(route.removeprefix('/api/goals/')),project_id=key));return
                 if route=='/api/session':self.send(200,{'token':token});return
                 if route=='/api/operations':
                     import workflow_health
@@ -150,12 +159,13 @@ def make_server(folder,port=0,queue=None,goals_profile=None):
                     size=int(self.headers.get('Content-Length','0'))
                     if not 0<size<=131072:raise ValueError('Invalid request size')
                     data=json.loads(self.rfile.read(size))
-                    if self.path=='/api/goals':value=goals.create(data)
-                    elif len(parts)==5 and parts[4]=='revise':value=goals.queue(parts[3],'plan',data)
-                    elif len(parts)==5 and parts[4]=='approve':value=goals.approve(parts[3],data)
-                    elif len(parts)==5 and parts[4]=='followup':value=goals.followup(parts[3],data)
+                    key,app=self.selected_project()
+                    if self.path=='/api/goals':value=app.create(data)
+                    elif len(parts)==5 and parts[4]=='revise':value=app.queue(parts[3],'plan',data)
+                    elif len(parts)==5 and parts[4]=='approve':value=app.approve(parts[3],data)
+                    elif len(parts)==5 and parts[4]=='followup':value=app.followup(parts[3],data)
                     else:raise ValueError('Unsupported goal action')
-                    self.send(200,value);return
+                    self.send(200,dict(value,project_id=key));return
                 if len(parts)!=5 or parts[1:3]!=['api','items'] or not re.fullmatch('[a-f0-9]{64}',parts[3]) or parts[4] not in {'retest','preserve'}:raise ValueError('Only retest notes and regression preservation supported; no merge endpoint.')
                 if self.headers.get('Content-Type')!='application/json' or self.headers.get('Transfer-Encoding'):raise ValueError('JSON required.')
                 size=int(self.headers.get('Content-Length','0'))
@@ -177,8 +187,8 @@ def make_server(folder,port=0,queue=None,goals_profile=None):
 
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--folder',default=str(h.ROOT/'.local/handoffs'));p.add_argument('--queue');p.add_argument('--port',type=int,default=8780);p.add_argument('--goals-profile');a=p.parse_args()
-    server=make_server(a.folder,a.port,a.queue,a.goals_profile);print('Development review: http://127.0.0.1:'+str(server.server_port),flush=True)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--folder',default=str(h.ROOT/'.local/handoffs'));p.add_argument('--queue');p.add_argument('--port',type=int,default=8780);p.add_argument('--goals-profile');p.add_argument('--goals-registry');a=p.parse_args()
+    server=make_server(a.folder,a.port,a.queue,a.goals_profile,a.goals_registry);print('Development review: http://127.0.0.1:'+str(server.server_port),flush=True)
     if server.goal_access_key:print('Private goal console: http://127.0.0.1:'+str(server.server_port)+'/develop#access='+server.goal_access_key,flush=True)
     try:server.serve_forever()
     finally:server.server_close()

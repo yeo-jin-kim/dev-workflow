@@ -1182,6 +1182,11 @@ Native lifecycle trial at implementation commit `9252b53` passed on 2026-12-11 i
 
 The existing review server now serves `/develop` with an operator-owned `--goals-profile`: goal entry, read-only AI contract drafting, explicit design answers/revisions, exact-hash execution approval, existing bounded delivery-engine integration, concise current results and private hash-linked history. Commands/evaluators/publication come from the registered profile, not goal text. Approval includes original waiting time; inherited baseline publication requires explicit acknowledgement. Interrupted/changed work is not silently restarted. Follow-up drafts retain owner directions but require new approval. See [design and operation](08-goal-development-console.md). Native observations and exact CI receipts remain separate from synthetic tests.
 
+
+## Selectable development targets — 2026-12-11
+
+The goal console supports an operator-owned `--goals-registry` and a CoRA/dev-workflow target selector with separate drafts/history and server-enforced goal/profile binding. dev-workflow work runs in a separate existing candidate checkout under the unchanged live controller, retaining external checks, independent review and push CI. No automatic controller adoption or merge is added. See [target selection and self-development boundaries](08-goal-development-console.md).
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2175,3 +2180,7 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 목표 기반 개발 콘솔 — 2026-12-11
 
 기존 검토 서버에 운영자 소유 `--goals-profile`을 연결하면 `/develop`에서 목표 입력·읽기 전용 AI 계약 작성·명시적 설계 답변/계약 갱신·정확한 해시의 실행 승인·기존 한도 지정 전달 실행기 연결·간단한 현재 결과·비공개 해시 연결 이력을 제공한다. 명령·평가자·게시 설정은 목표 문장이 아닌 등록 설정에서 가져온다. 승인 이후 대기도 원래 시간에 포함하고 기존 기준 커밋 게시에는 명시적 확인을 요구한다. 중단·변경 작업을 몰래 재시작하지 않는다. 후속 초안은 사용자 지시를 보존하되 새 승인이 필요하다. [설계·운영 안내](08-goal-development-console.md)를 참고한다. 실제 관찰·정확한 CI 기록과 합성 검사는 구분한다.
+
+## 개발 대상 선택 — 2026-12-11
+
+목표 콘솔에 운영자 소유 `--goals-registry`와 CoRA/dev-workflow 대상 선택기를 추가했다. 초안·이력을 분리하고 서버가 목표와 설정의 연결을 강제한다. dev-workflow 작업은 실행 중인 실행기를 유지한 채 별도의 기존 후보 작업 폴더에서 외부 검사·독립 검토·push CI를 거친다. 실행기 자동 반영이나 병합은 추가하지 않는다. [대상 선택과 자체 개발 경계](08-goal-development-console.md)를 참고한다.

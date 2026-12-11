@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "name": "dev-workflow / 개발 자동화 도구",
+  "description": "Improve the automation tool in a separate candidate checkout. The running controller stays unchanged; adoption needs a separate owner decision. / 별도 후보 작업 폴더에서 자동화 도구를 개선합니다. 실행 중인 도구는 유지하며 반영은 별도 사용자 결정이 필요합니다.",
+  "target": "../dev-workflow-contextual-review",
+  "max_seconds": 3600,
+  "max_cycles": 5,
+  "planning_seconds": 300,
+  "allowed_prefixes": [
+    "tools/",
+    "tests/",
+    "schemas/",
+    "docs/",
+    "README.md",
+    "AGENTS.md"
+  ],
+  "context_files": [
+    "AGENTS.md",
+    "README.md",
+    "docs/implementation.md",
+    "docs/08-goal-development-console.md"
+  ],
+  "checks": [
+    [
+      "python3",
+      "/ABSOLUTE/RUNNING-dev-workflow/contracts/dev-workflow/evaluations/console/run_checks.py",
+      "{target}",
+      "0"
+    ],
+    [
+      "python3",
+      "/ABSOLUTE/RUNNING-dev-workflow/contracts/dev-workflow/evaluations/console/run_checks.py",
+      "{target}",
+      "1"
+    ],
+    [
+      "python3",
+      "/ABSOLUTE/RUNNING-dev-workflow/contracts/dev-workflow/evaluations/console/run_checks.py",
+      "{target}",
+      "2"
+    ],
+    [
+      "git",
+      "diff",
+      "--check"
+    ]
+  ],
+  "browser_limit": "Actual Chrome renders the candidate console with controlled synthetic API replies; checks project switching and stale-response isolation, not arbitrary task semantics. / 실제 Chrome에서 후보 콘솔과 합성 API 응답으로 대상 선택·오래된 응답 차단을 검사하며 모든 작업의 의미 정확성을 보증하지 않습니다.",
+  "browser": {
+    "executable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "prepare": [
+      "python3",
+      "/ABSOLUTE/RUNNING-dev-workflow/contracts/dev-workflow/evaluations/console/prepare.py",
+      "{target}",
+      "{evidence}/browser"
+    ],
+    "validate": [
+      "python3",
+      "/ABSOLUTE/RUNNING-dev-workflow/contracts/dev-workflow/evaluations/console/validate.py",
+      "{evidence}/browser",
+      "{target}"
+    ],
+    "result_file": "browser-result.json",
+    "validator_outputs": [
+      "evaluation-report.json"
+    ]
+  },
+  "delivery": {
+    "repository": "yeo-jin-kim/dev-workflow",
+    "remote": "origin",
+    "base": "main",
+    "required_gates": [
+      {
+        "workflow": "Controller tests",
+        "job": "test",
+        "event": "push"
+      }
+    ]
+  },
+  "dependency_roots": [],
+  "protected_files": []
+}

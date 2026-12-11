@@ -39,8 +39,8 @@ silent rebasing.
 
 ## Project registration
 
-The server accepts one operator-owned profile, never a browser-supplied command,
-repository path or evaluator. Start with `projects/console-project.example.json`
+The server accepts an operator-owned single profile or registered profile mapping,
+never a browser-supplied command, repository path or evaluator. Start with `projects/console-project.example.json`
 (disabled), configure an enabled private file under `projects/.local/`, then run:
 
 ```sh
@@ -116,6 +116,61 @@ documentation contract and left two unresolved design questions; no CoRA goal
 was approved or implemented by this console validation. A later native replan correctly refused concurrent uncommitted CoRA work and invalidated the previous draft while retaining history. This is usable local
 plumbing evidence, not proof that an arbitrary future development goal is correct.
 
+
+## Multiple targets and controller development — 2026-12-11
+
+The **Development target** selector chooses an operator-registered project such as
+CoRA or dev-workflow. Unsubmitted goal text, selected history, contract revisions
+and limits belong to that target. Every goal action carries a registered slug;
+the server never accepts a repository/configuration path from the browser. An
+unknown slug or a goal from another profile is refused. The operator capability
+covers the configured registry; it is not a separate account identity per target.
+Existing `--goals-profile` single-project startup and old default-project goal
+links remain compatible.
+
+Use `projects/console-registry.example.json` to configure private profiles, then:
+
+```sh
+python tools/handoff_server.py --port 8791 --goals-registry projects/.local/console-registry.json
+```
+
+Registry entries map bounded stable IDs to existing operator-owned profiles.
+Only registered IDs appear in the selector. Project selection immediately clears
+the previous detail/approval, preserves each target's input and ignores older
+in-flight responses. Switching is disabled during a submitted action. History
+links include the project; approved scope/hash cannot migrate to another target.
+The existing result-review page remains an operator-wide evidence view.
+
+For dev-workflow itself, use `projects/dev-workflow-console.example.json` and a
+**separate candidate checkout**. The live controller path remains forbidden as a
+target. The local installation reuses the verified idle, clean
+`../dev-workflow-contextual-review` worktree; its former branch is preserved and
+ignored/private data is not deleted. No new repository or checkout is required.
+The candidate uses the existing delivery engine, branch/report publication,
+independent review, fixed external browser evaluator and exact-head push CI. Its
+registered boundary is displayed and included in the execution contract. Candidate
+code is tested in separate verification processes, never imported into the live
+server. Candidate completion does not restart, replace, merge into or promote the
+running controller. Adopting a concrete controller revision requires a separate
+owner decision and maintenance action. Worktrees still share Git metadata;
+path separation is not an OS-level write or network restriction.
+
+The fixed controller test check discovers the whole candidate suite and partitions
+case IDs deterministically across three registered groups. All three groups run;
+this retains full discovered coverage while avoiding the existing per-check
+300-second ceiling on slower machines. The immutable helper/evaluator lives in
+the running controller, not in the candidate. Actual Chrome exercises candidate
+HTML with synthetic API replies for target selection, retained drafts, stale
+list/detail responses and approval routing. It does not prove arbitrary future
+features, live-model quality or resistance to a malicious host process. Backend
+integration additionally uses distinct temporary Git targets and synthetic
+model/browser/GitHub providers to exercise real engine dispatch and prove that
+candidate output does not change the controller's public-file identity. These
+providers are plumbing evidence, not real remote/model certification.
+
+
+Local validation for this extension: full controller suite 346 passed in 366.964 seconds before the final evaluator fix; five focused checks passed afterward, including optimized-Python failure rejection. Eleven actual-Chrome scenarios passed with controlled API replies. Independent review identified the evaluator assertion issue; the explicit-check correction passed independent source follow-up. These counts are regression evidence, not arbitrary development-goal correctness. Exact pushed-revision CI is recorded separately.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -155,8 +210,8 @@ plumbing evidence, not proof that an arbitrary future development goal is correc
 
 ## 프로젝트 등록
 
-서버는 운영자가 소유한 프로젝트 설정 하나를 받으며, 브라우저가 보낸 명령·저장소
-경로·평가자를 사용하지 않는다. 비활성 예제 `projects/console-project.example.json`을
+서버는 운영자가 소유한 단일 프로젝트 설정 또는 등록 목록을 받으며, 브라우저가
+보낸 명령·저장소 경로·평가자를 사용하지 않는다. 비활성 예제 `projects/console-project.example.json`을
 참고해 `projects/.local/` 아래 활성 비공개 설정을 준비한 뒤 실행한다.
 
 ```sh
@@ -223,3 +278,48 @@ HTTP Origin/토큰 제한도 확인한다. 실제 브라우저·계획기 관찰
 Codex 계획기도 CoRA/Core 문서 계약을 작성하고 미결 설계 질문 두 개를 남겼다.
 이 콘솔 검증에서 CoRA 목표를 승인하거나 구현하지 않았다. 이후 실제 화면의 계약 갱신은 CoRA의 동시 미커밋 변경을 올바르게 거부하고 이력을 보존하면서 이전 초안을 무효화했다. 로컬 연결이 사용
 가능하다는 근거이며 앞으로의 임의 개발 목표가 정확하다는 증명은 아니다.
+
+## 여러 개발 대상과 실행기 자체 개발 — 2026-12-11
+
+**개발 대상** 선택기는 CoRA 또는 dev-workflow처럼 운영자가 등록한 프로젝트를
+선택한다. 미제출 목표 문구·선택한 이력·계약 버전·한도는 해당 대상에 속한다.
+모든 목표 동작은 등록된 식별자를 전달하며 브라우저가 저장소·설정 경로를 지정할
+수 없다. 알 수 없는 식별자와 다른 설정에 속한 목표는 거부한다. 운영자 접근키는
+등록 목록 전체에 적용하며 대상별 별도 계정 신원을 뜻하지 않는다. 기존
+`--goals-profile` 단일 프로젝트 실행과 기본 대상의 과거 목표 링크도 호환한다.
+
+`projects/console-registry.example.json`을 참고해 비공개 설정을 준비한 뒤 실행한다.
+
+```sh
+python tools/handoff_server.py --port 8791 --goals-registry projects/.local/console-registry.json
+```
+
+등록 목록은 한도가 있는 고정 식별자를 기존 운영자 소유 설정에 연결한다. 등록된
+식별자만 선택기에 표시한다. 대상 변경 즉시 이전 상세·승인 화면을 비우고 대상별
+입력은 보존하며 이미 진행 중이던 과거 응답은 무시한다. 제출 동작 중에는 대상
+변경을 막는다. 이력 링크에도 대상을 포함하며 승인 범위·해시를 다른 대상에
+이전할 수 없다. 기존 결과 검토 페이지는 운영자 전체의 근거 조회 화면으로 유지한다.
+
+실행기 자체 개발은 `projects/dev-workflow-console.example.json`과 **분리된 후보
+작업 폴더**를 사용한다. 실행 중인 실행기 경로는 대상으로 허용하지 않는다.
+로컬 설치는 미사용·깨끗한 상태를 확인한 기존 `../dev-workflow-contextual-review`
+작업 폴더를 재사용하고 이전 브랜치를 보존하며 무시된 비공개 자료를 삭제하지
+않는다. 새 저장소나 작업 폴더는 필요하지 않다. 후보는 기존 전달 실행기·브랜치/
+보고서 게시·독립 검토·고정 외부 브라우저 평가·정확한 커밋의 push CI를 사용한다.
+등록한 경계를 화면에 표시하고 실행 계약에 포함한다. 후보 코드는 별도 검증
+프로세스에서 검사하며 실행 중인 서버에 가져오지 않는다. 후보가 완료돼도 실행
+중인 실행기를 재시작·교체·병합·승격하지 않는다. 특정 실행기 버전을 반영하려면
+별도의 사용자 결정과 유지보수 작업이 필요하다. 작업 폴더끼리는 Git 메타데이터를
+공유하므로 경로 분리는 운영체제의 쓰기·네트워크 차단이 아니다.
+
+고정 실행기 검사는 후보의 전체 테스트를 탐색한 뒤 사례 ID로 결정론적으로 세
+그룹에 나눈다. 세 그룹을 모두 실행하므로 탐색된 전체 검증 범위를 유지하면서
+느린 환경에서 기존 검사당300초 한도를 피한다. 고정 검사 도우미와 평가기는 후보가
+아닌 실행 중인 실행기에 둔다. 실제 Chrome에서 후보 HTML과 합성 API 응답을 사용해
+대상 선택·초안 보존·오래된 목록/상세 응답·승인 경로를 검사한다. 임의의 새 기능·
+실제 모델 품질·악의적인 호스트 프로세스에 대한 저항을 입증하지는 않는다. 백엔드
+통합 검사는 서로 다른 임시 Git 대상과 합성 모델·브라우저·GitHub 제공자로 실제
+실행기 배정을 확인하고 후보 결과가 실행기의 공개 파일 식별자를 바꾸지 않는지
+확인한다. 이 합성 제공자는 연결 근거이며 실제 원격·모델 인증이 아니다.
+
+이번 확장의 로컬 검증: 마지막 평가기 수정 전 실행기 전체346개가366.964초에 통과했고, 이후 최적화 Python 실패 거부를 포함한 집중 검사5개가 통과했다. 합성 API 응답을 사용하는 실제 Chrome 시나리오11개도 통과했다. 독립 검토가 평가기의 assertion 문제를 찾아냈으며 명시적 판정으로 바꾼 수정은 독립 소스 재검토를 통과했다. 이 숫자는 회귀 근거이며 임의 개발 목표의 정확성을 보증하지 않는다. 실제 push 버전의 CI는 별도로 기록한다.
