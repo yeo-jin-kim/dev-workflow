@@ -91,3 +91,19 @@ class ResidentTests(unittest.TestCase):
     def test_unrelated_load_failure_never_falls_back_to_status(self):
         with patch.object(r.jobs,'load',side_effect=ValueError('Allocation evidence changed')),patch.object(r.jobs,'status',side_effect=AssertionError('No fallback')):
             with self.assertRaisesRegex(ValueError,'Allocation evidence changed'):r.Resident(self.path)
+
+    def test_evidence_only_never_dispatches_or_claims_current_candidate(self):
+        self.cfg['evidence_only']=True;self.path.write_text(json.dumps(self.cfg))
+        with patch.object(r,'evidence_status',return_value={'status':'historical_verified_delivery','canRetest':False}),patch.object(r.jobs,'run',side_effect=AssertionError('No execution')),patch.object(r.jobs,'status',side_effect=AssertionError('No current claim')):
+            resident=r.Resident(self.path);self.assertTrue(resident.tick())
+    def test_evidence_only_rejects_sequences_and_invalid_option(self):
+        for changes in [{'evidence_only':'true'},{'evidence_only':True,'sequences':[self.key]}]:
+            self.path.write_text(json.dumps(dict(self.cfg,**changes)))
+            with self.assertRaises(ValueError):r.Resident(self.path)
+    def test_preserved_artifacts_do_not_require_current_checkout(self):
+        item=self.root/'report.json';report={'source_sha':'past','reviewed_digest':'past-digest'};item.write_text(json.dumps(report))
+        state={'status':'awaiting_human_retest','source_sha':'past','candidate_digest':'past-digest','report':str(item),'proof':{str(item):__import__('hashlib').sha256(item.read_bytes()).hexdigest()}}
+        with patch.object(r.jobs,'load',return_value=(self.root,state,None,None,None)),patch.object(r.jobs,'private',side_effect=Path),patch('delivery_handoff.ready',return_value=True):
+            observed=r.evidence_status(self.key);self.assertFalse(observed['canRetest']);self.assertFalse(observed['current']);self.assertFalse(observed['execution_authorized'])
+            item.write_text('{}')
+            with self.assertRaisesRegex(ValueError,'evidence changed'):r.evidence_status(self.key)

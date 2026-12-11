@@ -86,6 +86,12 @@ when their own receipts exist; synthetic tests are not live model experiments.
 
 The live two-task delivery completed, but subsequent monitoring exposed concurrent supervisor/runner access to the same clock watermark. Clock bookkeeping now waits at most one second for a cooperating writer, then samples time after acquiring the lock so waiting consumes the original allowance. It never retries a guarded write failure or renews a deadline. Interrupted service evidence remains preserved. A controller-only correction makes older controller-bound runtime grants historical; current verified code proof can be explicitly revalidated without rerunning workers, and a fresh bounded monitoring-only grant tests service recovery. A new resident may monitor such a current, explicitly recertified completed candidate; queued, incomplete or unverified work remains blocked after controller changes. No old grant is rewritten or extended.
 
+
+
+### Evidence-only lifecycle verification — 2026-12-11
+
+An explicit `evidence_only` resident may watch preserved completed-delivery artifacts after a target checkout advances. It checks allocation/authority, every captured proof hash and report binding, but never certifies the current target, permits retest, dispatches a worker or executes a goal sequence. This permits native service lifecycle verification without reverting ongoing development or relabeling old code as current. Existing deadlines, acceptance and execution gates remain unchanged.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -166,3 +172,8 @@ The live two-task delivery completed, but subsequent monitoring exposed concurre
 ### 시간 기록 잠금 충돌 수정 — 2026-12-07
 
 실제 두 작업 전달은 완료됐으나 이후 감시에서 감독기와 실행기가 같은 시간 기록에 동시에 접근하는 문제가 드러났다. 시간 기록은 다른 기록 담당자가 잠금을 잠시 보유하면 최대1초 기다리고, 잠금 획득 후 시간을 다시 측정해 대기 시간도 원래 한도에서 차감한다. 잠금 안의 기록 실패는 재시도하지 않고 마감도 갱신하지 않는다. 중단된 서비스 근거는 보존한다. 실행기만 수정하면 이전 실행기 버전에 묶인 실행 계약은 과거 기록이 되며, 현재 검증된 코드 근거는 작업자 재실행 없이 명시적으로 재확인할 수 있다. 별도의 제한된 감시 전용 계약으로 서비스 복구를 시험하며, 새 상주 실행기는 이처럼 현재 유효하고 명시적으로 재확인된 완료 후보를 감시할 수 있지만, 실행기 변경 후 대기·미완료·미검증 작업은 계속 차단한다. 이전 계약은 덮어쓰거나 연장하지 않는다.
+
+
+### 근거 전용 생명주기 검증 — 2026-12-11
+
+명시적인 `evidence_only` 상주 실행기는 대상 작업 폴더의 후속 개발 이후에도 보존된 완료 전달 근거를 감시할 수 있다. 배정·권위 입력, 수집한 모든 근거 해시와 보고서 결합을 확인하지만 현재 대상의 검증이나 휴먼 재시험을 허용하지 않으며, 작업자나 목표 순서를 실행하지 않는다. 진행 중인 개발을 되돌리거나 이전 코드를 현재 버전으로 바꾸어 표시하지 않고 실제 서비스 생명주기를 검증하기 위한 기능이다. 기존 마감·수락·실행 게이트는 유지한다.

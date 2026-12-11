@@ -29,6 +29,24 @@ def notify(identity, status, reference):
         if not path.exists():save(path, dict(event, id=key, at=time.time()), exclusive=True)
 
 
+def evidence_status(key):
+    """Verify preserved delivery artifacts only; never certify the current checkout."""
+    _,state,_,_,_=jobs.load(key,allow_controller_change=True)
+    if state['status']!='awaiting_human_retest' or not state.get('proof') or not state.get('report'):
+        raise ValueError('Completed delivery artifacts required for evidence-only monitoring')
+    for name,expected in state['proof'].items():
+        path=Path(name)
+        if path.is_symlink() or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
+            raise ValueError('Preserved delivery evidence changed')
+    report_path=jobs.private(state['report']);report=read(report_path)
+    import delivery_handoff
+    if (str(report_path) not in state['proof'] or not delivery_handoff.ready(report)
+            or report.get('source_sha')!=state.get('source_sha') or report.get('reviewed_digest')!=state.get('candidate_digest')):
+        raise ValueError('Preserved report binding differs')
+    return {'id':key,'status':'historical_verified_delivery','source_sha':state['source_sha'],
+            'canRetest':False,'current':False,'execution_authorized':False,'merge_authorized':False}
+
+
 def configuration(path):
     path = control_file(str(path), 'projects');cfg = read(path)
     if (cfg.get('schema_version') != 1 or cfg.get('enabled') is not True
@@ -36,7 +54,9 @@ def configuration(path):
             or not re.fullmatch('[A-Za-z0-9_-]{1,80}', cfg.get('id', ''))):
         raise ValueError('Enabled operator-owned resident grant required')
     if 'desktop_notifications' in cfg and type(cfg['desktop_notifications']) is not bool:raise ValueError('Explicit boolean desktop notification option required')
+    if 'evidence_only' in cfg and type(cfg['evidence_only']) is not bool:raise ValueError('Explicit boolean evidence-only option required')
     keys=cfg.get('work_items',[]);sequences=cfg.get('sequences',[])
+    if cfg.get('evidence_only') and sequences:raise ValueError('Evidence-only monitoring cannot run goal sequences')
     if not isinstance(keys,list) or not isinstance(sequences,list) or not (keys or sequences) or len(keys)+len(sequences)>20 or len(keys)!=len(set(keys)) or len(sequences)!=len(set(sequences)):
         raise ValueError('Explicit list of at most 20 existing work items required')
     for key in [*keys,*sequences]:jobs.location(key)
@@ -64,6 +84,8 @@ class Resident:
                     if (self.folder/'allocation.json').exists():raise ValueError('Resident journal missing; no renewed allowance')
                     # All jobs already own their immutable individual allowances.
                     for key in self.cfg.get('work_items',[]):
+                        if self.cfg.get('evidence_only'):
+                            evidence_status(key);continue
                         item,state,_,_,_=jobs.load(key,allow_controller_change=True)
                         if state['authority']['controller']!=self.binding['controller']:
                             observed=jobs.status(key);certificate=observed.get('controller_revalidation')
@@ -113,6 +135,8 @@ class Resident:
                 if not self.guard():return False
                 claim=self.folder/(key+'.dispatch.json')
                 try:
+                    if self.cfg.get('evidence_only'):
+                        evidence_status(key);continue
                     state=jobs.status(key)
                     if state['status']=='queued' and not claim.exists():
                         # Do not start a job whose existing allowance exceeds the resident lifetime.
