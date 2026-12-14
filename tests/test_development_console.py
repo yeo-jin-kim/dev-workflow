@@ -23,7 +23,8 @@ class GoalConsole(unittest.TestCase):
     def create(self,goal='Synthetic development goal',client=None):return self.app.create({'goal':goal,'seconds':300,'cycles':3,'client_id':client or uuid.uuid4().hex})
     def process(self):
         key,operation,claim=self.pending.pop(0)
-        with patch('workflow_jobs.execute',side_effect=lambda *a,**kw:fixtures.stage.execute(self.app.load(key)[1]['job_id']) or 0):self.app.process(key,operation,claim)
+        # Inline synthetic engine has no OS watchdog; native tests retain the real guard.
+        with patch('work_cancellation.require_owned_group',return_value=None),patch('workflow_jobs.execute',side_effect=lambda *a,**kw:fixtures.stage.execute(self.app.load(key)[1]['job_id']) or 0):self.app.process(key,operation,claim)
         return self.app.view(key)
     def draft(self):value=self.create();self.process();return self.app.view(value['id'])
     def approve(self,v):return self.app.approve(v['id'],{'draft_hash':v['draft_hash'],'include_inherited':True})
@@ -71,7 +72,7 @@ class GoalConsole(unittest.TestCase):
         with self.assertRaises(ValueError):self.app.view(v['id'])
     def test_lost_launch_is_interrupted_not_replayed(self):
         v=self.create();folder,s,_=self.app.load(v['id']);console.save(folder/(s['claim']+'.process.json'),{'pid':999999999})
-        self.assertEqual(self.app.view(v['id'])['phase'],'interrupted');self.assertEqual(len(self.pending),1)
+        self.assertEqual(self.app.view(v['id'])['phase'],'stopping');self.assertEqual(len(self.pending),1)
     def test_http_session_origin_and_exact_contract_binding(self):
         import handoff_server as web
         server=web.make_server(self.root/'.local/handoffs',0,goals_profile=self.path);thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start();self.addCleanup(server.server_close);self.addCleanup(server.shutdown)

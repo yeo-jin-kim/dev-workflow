@@ -11,6 +11,8 @@ from development_loop import save
 
 
 def supervise(argv,cwd,job,parent,duration=None,*,deadline=None,wall_deadline=None):
+    import work_cancellation as cancel
+    scope_hash=cancel.watchdog(job)
     stop=False
     def interrupted(*_):
         nonlocal stop
@@ -18,11 +20,18 @@ def supervise(argv,cwd,job,parent,duration=None,*,deadline=None,wall_deadline=No
     signal.signal(signal.SIGTERM,interrupted);signal.signal(signal.SIGINT,interrupted)
     deadline=time.monotonic()+duration if deadline is None else deadline
     if time.monotonic()>=deadline or (wall_deadline is not None and time.time()>=wall_deadline):
-        save(job,{"status":"finished","reason":"deadline_or_interrupt","pgid":None,"returncode":2});return 2
+        save(job,{"status":"finished","ended_at":time.time(),"reason":"deadline_or_interrupt","pgid":None,"returncode":2,"scope_hash":scope_hash,"group_quiescent":True});return 2
     if os.getppid()!=parent:
-        save(job,{'status':'finished','reason':'service_disappeared_before_dispatch','pgid':None,'returncode':2});return 2
-    process=subprocess.Popen(argv,cwd=cwd,start_new_session=True)
-    state={'status':'running','pid':process.pid,'pgid':process.pid,'watchdog':os.getpid()};save(job,state)
+        save(job,{'status':'finished','ended_at':time.time(),'reason':'service_disappeared_before_dispatch','pgid':None,'returncode':2,'scope_hash':scope_hash,'group_quiescent':True});return 2
+    # This Popen handle is owned here; cancellation never signals a supplied PID.
+    try:
+        with cancel.boundary():
+            if stop or os.getppid()!=parent or time.monotonic()>=deadline or (wall_deadline is not None and time.time()>=wall_deadline):
+                save(job,{'status':'finished','ended_at':time.time(),'reason':'deadline_or_interrupt','pgid':None,'returncode':2,'scope_hash':scope_hash,'group_quiescent':True});return 2
+            process=subprocess.Popen(argv,cwd=cwd,start_new_session=True)
+    except cancel.Cancelled:
+        save(job,{'status':'finished','ended_at':time.time(),'reason':'stop_before_dispatch','pgid':None,'returncode':2,'scope_hash':scope_hash,'group_quiescent':True});return 2
+    state={'scope_hash':scope_hash,'status':'running','pid':process.pid,'pgid':process.pid,'watchdog':os.getpid()};save(job,state)
     reason='completed'
     while process.poll() is None:
         if stop or os.getppid()!=parent or time.monotonic()>=deadline or (wall_deadline is not None and time.time()>=wall_deadline):
@@ -40,7 +49,13 @@ def supervise(argv,cwd,job,parent,duration=None,*,deadline=None,wall_deadline=No
     # Descendants must not outlive the directly supervised worker either.
     try:os.killpg(process.pid,signal.SIGKILL)
     except ProcessLookupError:pass
-    state.update(status='finished',reason=reason,returncode=process.returncode, outcome=('worker_failed' if process.returncode else 'completed') if reason=='completed' else reason);save(job,state)
+    quiescent=None
+    if scope_hash:
+        until=time.monotonic()+3
+        while cancel.group_members(process.pid) and time.monotonic()<until:time.sleep(.02)
+        quiescent=not cancel.group_members(process.pid)
+    if scope_hash and cancel.requested(cancel.scope()):reason='stop_at_safe_boundary'
+    state.update(group_quiescent=quiescent,status='finished',ended_at=time.time(),reason=reason,returncode=process.returncode, outcome=('worker_failed' if process.returncode else 'completed') if reason=='completed' else reason);save(job,state)
     return process.returncode if reason=='completed' else 2
 
 def main():

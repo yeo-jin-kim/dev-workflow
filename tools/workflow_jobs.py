@@ -22,7 +22,7 @@ ALLOCATION_FIELDS = ('id','policy','route','engine','request_sha256','authority'
                      'baseline_branch','baseline_digest','created_at','created_monotonic','deadline',
                      'deadline_monotonic','boot_reference','max_cycles')
 FINAL = {'awaiting_human_retest', 'awaiting_owner_review', 'decision_required',
-         'budget_exhausted', 'needs_context', 'no_repair_needed', 'interrupted'}
+         'budget_exhausted', 'needs_context', 'no_repair_needed', 'interrupted','stopped'}
 
 
 def sha(value):
@@ -95,11 +95,16 @@ def allocation_path(key):
     return private(ROOT/'.local/work-item-journal'/(key+'.json'))
 
 
+def allocation_identity(state):
+    identity={k:state[k] for k in ALLOCATION_FIELDS}
+    if state.get('cancellation') is not None:identity['cancellation']=state['cancellation']
+    return identity
+
 def check_allocation(state):
     path=allocation_path(state['id'])
     if not path.exists():raise ValueError('Allocation journal missing; explicit operator reconciliation required, no adoption')
     record=read(path)
-    if record.get('schema_version')!=1 or record.get('identity')!={k:state[k] for k in ALLOCATION_FIELDS}:
+    if record.get('schema_version')!=1 or record.get('identity')!=allocation_identity(state):
         raise ValueError('Original allocation identity/deadline changed; no renewal')
     return path
 
@@ -135,7 +140,13 @@ def submit(policy, request, *, deadline=None):
                  'deadline':now+allowance,'deadline_monotonic':mono+allowance,
                  'boot_reference':now-mono,'max_cycles':route['max_cycles'],'status':'queued','history':[],
                  'merge_authorized':False,'production_apply_authorized':False}
-        save(allocation,{'schema_version':1,'identity':{k:state[k] for k in ALLOCATION_FIELDS},'provenance':{'kind':'original_allocation'}},exclusive=True)
+        import work_cancellation as cancel
+        scope=cancel.scope()
+        if scope:
+            goal=scope['value']['goal_id'];expected_policy=(ROOT/'projects/.local'/('console-'+goal+'-policy.json')).resolve()
+            if scope['value']['operation']!='run' or path!=expected_policy or request['incidentId']!='console-'+goal:raise ValueError('Cancellation scope does not own this allocation')
+            state['cancellation']={'path':str(scope['path']),'hash':scope['hash']}
+        save(allocation,{'schema_version':1,'identity':allocation_identity(state),'provenance':{'kind':'original_allocation'}},exclusive=True)
         folder.mkdir(mode=0o700);save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
         return state
 
@@ -284,10 +295,23 @@ def retest(key,decision,reason,expected_binding=None):
 
 
 def run(key):
+    folder=location(key);recorded=read(folder/'state.json');check_allocation(recorded)
+    binding=recorded.get('cancellation')
+    if not binding:return _run(key)
+    import work_cancellation as cancel
+    with cancel.bound(binding['path'],binding['hash']):
+        try:return _run(key)
+        except cancel.Cancelled:
+            with lock(folder/'dispatch.lock'):
+                current=read(folder/'state.json')
+                if current['status'] not in FINAL and current['status']!='stopping':checkpoint(folder,current,'stopping',reason='Durable goal stop prevents dispatch')
+            raise
+
+def _run(key):
     folder=location(key)
     with lock(folder/'dispatch.lock'):
         recorded=read(folder/'state.json')
-        if recorded.get('status') in FINAL:return status(key)
+        if recorded.get('status') in FINAL or recorded.get('status')=='stopping':return status(key)
         folder,state,request,route,target=load(key)
         if state['status']!='queued':
             if state['status'] not in FINAL:
@@ -296,6 +320,8 @@ def run(key):
                 checkpoint(folder,state,'interrupted',reason='Interrupted dispatch preserved; operator reconciliation required, no replay')
             return status(key)
         try:
+            import work_cancellation as cancel
+            cancel.check()
             left=remaining(state)
             if git(target,'rev-parse','HEAD')!=state['baseline_head'] or git(target,'branch','--show-current')!=state['baseline_branch'] or manifest(target)['digest']!=state['baseline_digest']:
                 raise ValueError('Queued baseline moved; revalidation required')
@@ -305,12 +331,31 @@ def run(key):
             argv=[sys.executable,str(ROOT/'tools/node_job.py'),'--command',str(folder/'command.json'),
                   '--job',str(folder/'watchdog.json'),'--parent',str(os.getpid()),'--deadline-monotonic',str(time.monotonic()+left),'--deadline-wall',str(state['deadline']),'--cwd',str(ROOT)]
             code=execute(argv,ROOT,folder/'runner.log',left+5)
+            cancel.check()
             folder,state,_,_,_=load(key)
             if code or state['status'] not in FINAL:checkpoint(folder,state,'budget_exhausted' if time.time()>=state['deadline'] else 'decision_required',reason='Engine failed/interrupted; inspect preserved runner/watchdog evidence')
+        except __import__('work_cancellation').Cancelled:
+            state=read(folder/'state.json');checkpoint(folder,state,'stopping',reason='Goal stop requested; termination confirmation pending');raise
         except (Exception,KeyboardInterrupt) as error:
             state=read(folder/'state.json');checkpoint(folder,state,'budget_exhausted' if isinstance(error,TimeoutError) or time.time()>=state['deadline'] else 'decision_required',reason=str(error))
         return status(key)
 
+
+def finalize_stop(key,scope_hash,scope_path):
+    """Read-only-terminated Console allocation only. No allowance or proof renewal."""
+    import work_cancellation as cancel
+    scope=cancel.scope(scope_path,scope_hash);proof=read(scope['folder']/(scope['value']['claim']+'.stop-complete.json'))
+    expected=sha({'policy':str((ROOT/'projects/.local'/('console-'+scope['value']['goal_id']+'-policy.json')).resolve()),'incident':'console-'+scope['value']['goal_id']})
+    if key!=expected or proof.get('kind')!='quiescent' or proof.get('scope_hash')!=scope_hash:raise ValueError('Verified goal termination proof required')
+    cancel.verify(scope,proof['root_pid'])
+    folder=location(key)
+    with lock(folder/'dispatch.lock'):
+        state=read(folder/'state.json');check_allocation(state)
+        if sha(read(folder/'request.json'))!=state['request_sha256']:raise ValueError('Original request changed')
+        if state.get('cancellation')!={'path':str(scope['path']),'hash':scope_hash}:raise ValueError('Allocation stop binding differs')
+        if state.get('stop_scope') and state['stop_scope']!=scope_hash:raise ValueError('Different stop scope')
+        if state['status']!='stopped':checkpoint(folder,state,'stopped',stop_scope=scope_hash,reason='Owner stopped the goal; existing evidence/publication preserved; new contract required')
+        return {k:state.get(k) for k in ['status','source_sha','report','engine_state','deadline']}
 
 def cli():
     p=argparse.ArgumentParser(description=__doc__);s=p.add_subparsers(dest='action',required=True)

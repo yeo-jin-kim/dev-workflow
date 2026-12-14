@@ -23,6 +23,8 @@ class Halt(Exception):
 
 
 def git(root, *args):
+    import work_cancellation as cancel
+    if cancel.scope():return cancel.capture(['git',*args],root)
     return subprocess.check_output(['git', *args], cwd=root, text=True, timeout=30).strip()
 
 
@@ -74,6 +76,10 @@ class Budget:
         return min(left, cap) if cap else left
 
     def cycle(self):
+        import work_cancellation as cancel
+        with cancel.boundary():return self._cycle()
+
+    def _cycle(self):
         b = self.state['budget']
         if b['cycles'] >= b['max_cycles']:
             raise Halt('budget_exhausted', 'Cumulative repair-cycle limit reached.')

@@ -212,10 +212,14 @@ class Delivery:
         save(self.state_file, self.state)
 
     def checkpoint(self, status):
+        import work_cancellation as cancel
+        cancel.check()
         self.state['status'] = status
         self.persist()
 
     def guard(self):
+        import work_cancellation as cancel
+        cancel.check()
         current = {'controller': manifest(ROOT)['digest'], 'protected': fingerprint(self.protected_paths)}
         if current != self.state['controls']:
             raise Halt('decision_required', 'Protected contract/evaluator/controller inputs changed; old evidence invalid. Owner decision required.')

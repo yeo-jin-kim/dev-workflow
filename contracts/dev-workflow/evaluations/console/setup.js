@@ -7,6 +7,7 @@ else if(path==='/api/goal-projects')value={default:'cora',projects:[{id:'cora',n
 else if(path==='/api/goal-project')value={enabled:true,id,name:id==='cora'?'CoRA fixture':'Workflow fixture',description:'Synthetic API fixture only',max_seconds:300,max_cycles:2};
 else if(path==='/api/goals'&&!body){if(id==='cora'&&fixtures.delayRows){fixtures.delayRows=false;return new Promise(resolve=>fixtures.releaseRows=()=>resolve(reply(fixtures.rows.cora)))}value=fixtures.rows[id]}
 else if(path==='/api/goals'&&body){const key=id==='cora'?'a'.repeat(32):'b'.repeat(32);value=makeState(key,id);fixtures.states[key]=value;fixtures.rows[id]=[{id:key,goal:value.goal,phase:value.phase,updated_at:1,revision:1}]}
+else if(path.endsWith('/stop')){const key=path.split('/')[3];value=fixtures.states[key]={...fixtures.states[key],phase:'stop_requested',stop:{at:1,reason:body.reason}}}
 else if(path.endsWith('/approve')){value={...fixtures.states[path.split('/')[3]],approved:true,phase:'executing'};if(fixtures.delayApproval)return new Promise(resolve=>fixtures.releaseApproval=()=>resolve(reply(value)))}
 else {value=fixtures.states[path.split('/')[3]];if(id==='cora'&&fixtures.delayDetail){fixtures.delayDetail=false;return new Promise(resolve=>fixtures.releaseDetail=()=>resolve(reply(value)))}}
 return reply(value)};

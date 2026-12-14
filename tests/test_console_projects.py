@@ -38,13 +38,14 @@ class Projects(unittest.TestCase):
         self.assertEqual(call('/api/goals/'+previous['id'],project='dev-workflow')[0],409)
         self.assertEqual(call('/api/goals/'+previous['id']+'/approve',{'draft_hash':previous['draft_hash'],'include_inherited':True},project='dev-workflow')[0],409)
         self.assertEqual(call('/api/goals/'+previous['id']+'/revise',{'draft_hash':previous['draft_hash'],'instruction':'Wrong target','answers':{}},project='dev-workflow')[0],409)
+        self.assertEqual(call('/api/goals/'+previous['id']+'/stop',{'binding':previous['stop_binding'],'reason':'Wrong project stop'},project='dev-workflow')[0],409)
         self.assertFalse(self.pending);self.assertFalse((self.f.f.fixture_state/'workers').exists());self.assertEqual(call('/api/goals/'+previous['id'])[1]['project_id'],'cora')
         code,created=call('/api/goals',{'goal':'Only controller candidate','seconds':300,'cycles':3,'client_id':uuid.uuid4().hex},project='dev-workflow');self.assertEqual(code,200);self.assertEqual(created['project_id'],'dev-workflow');self.assertEqual(c.Console(self.other_profile).load(created['id'])[1]['profile_path'],str(self.other_profile));self.assertEqual([r['id'] for r in call('/api/goals')[1]],[previous['id']])
     def test_separate_controller_candidate_executes_without_mutating_running_controller(self):
         app=c.Console(self.other_profile);v=app.create({'goal':'Synthetic controller candidate','seconds':300,'cycles':3,'client_id':uuid.uuid4().hex})
         def process():
             key,operation,claim=self.pending.pop(0)
-            with patch.dict(os.environ,{'FIXTURE_TARGET':str(self.other)}),patch('workflow_jobs.execute',side_effect=lambda *a,**kw:engine.stage.execute(app.load(key)[1]['job_id']) or 0):app.process(key,operation,claim)
+            with patch('work_cancellation.require_owned_group',return_value=None),patch.dict(os.environ,{'FIXTURE_TARGET':str(self.other)}),patch('workflow_jobs.execute',side_effect=lambda *a,**kw:engine.stage.execute(app.load(key)[1]['job_id']) or 0):app.process(key,operation,claim)
             return app.view(key)
         v=process();before=c.manifest(self.root)['digest'];original=(self.f.f.repo/'task.txt').read_text()
         app.approve(v['id'],{'draft_hash':v['draft_hash'],'include_inherited':True});result=process()

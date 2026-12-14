@@ -1187,6 +1187,14 @@ The existing review server now serves `/develop` with an operator-owned `--goals
 
 The goal console supports an operator-owned `--goals-registry` and a CoRA/dev-workflow target selector with separate drafts/history and server-enforced goal/profile binding. dev-workflow work runs in a separate existing candidate checkout under the unchanged live controller, retaining external checks, independent review and push CI. No automatic controller adoption or merge is added. See [target selection and self-development boundaries](08-goal-development-console.md).
 
+
+## Safe goal cancellation — 2026-12-15
+
+The goal console now records claim-bound cooperative stop requests, blocks further command/repair/publication admission, and shows stopped only after the root and controlled groups are verified ended. An admitted command may finish under its existing deadline. Missing proof stays stopping; changes and completed publication are preserved. Restart does not replay or renew the allowance; further work requires a new linked contract and approval. See [stop protocol and validation limits](08-goal-development-console.md).
+
+
+Validation: 361 tests passed in three fixed groups before final proof hardening. A subsequent 363-test full run exposed one existing deadline-reason compatibility failure; the original reason was restored, then 16 stop/process and five watchdog tests passed. Fifteen actual-Chrome controlled-API scenarios passed; a separate disposable local-server rehearsal reached verified stopped with real process groups. These checks use synthetic providers, not live-model quality certification. Final independent source review passed for the documented managed-group contract. Failed/timed-out review attempts remain private; final source review and exact-head push CI are recorded in the revision-bound delivery receipt.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -2184,3 +2192,9 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 개발 대상 선택 — 2026-12-11
 
 목표 콘솔에 운영자 소유 `--goals-registry`와 CoRA/dev-workflow 대상 선택기를 추가했다. 초안·이력을 분리하고 서버가 목표와 설정의 연결을 강제한다. dev-workflow 작업은 실행 중인 실행기를 유지한 채 별도의 기존 후보 작업 폴더에서 외부 검사·독립 검토·push CI를 거친다. 실행기 자동 반영이나 병합은 추가하지 않는다. [대상 선택과 자체 개발 경계](08-goal-development-console.md)를 참고한다.
+
+## 목표 안전 중지 — 2026-12-15
+
+목표 콘솔에 실행 식별자에 묶인 협력적 중지를 추가했다. 다음 명령·수정·게시의 시작을 막고 최상위·관리 그룹의 종료를 확인한 뒤 중지 완료로 표시한다. 이미 허용한 명령은 원래 마감 안에서 끝날 수 있다. 근거가 없으면 중지 중으로 유지하며 변경·완료된 게시를 보존한다. 재시작은 재실행·한도 갱신이 아니며 이후 작업은 새 연결 계약과 승인이 필요하다. [중지 프로토콜과 검증 한계](08-goal-development-console.md)를 참고한다.
+
+검증: 최종 종료 근거 보강 전 고정 세 그룹으로 361개 검사를 통과했다. 이후 전체 363개 검사에서 기존 마감 상태명 호환성 실패 1건이 나왔고, 원래 상태명을 복원한 뒤 중지·프로세스 16개와 감시기 5개 검사를 통과했다. 실제 Chrome의 통제된 API 시나리오 15개를 통과했고, 별도의 임시 로컬 서버 시험에서는 실제 프로세스 그룹으로 중지 완료까지 확인했다. 합성 제공자를 사용한 검사이며 실제 모델 품질 인증은 아니다. 문서에 명시한 관리 그룹 범위에 대한 최종 독립 소스 검토를 통과했다. 실패·시간 초과 검토 기록은 비공개로 보존하고 최종 소스 검토와 정확한 HEAD의 push CI는 버전에 연결된 전달 기록에 남긴다.

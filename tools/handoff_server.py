@@ -148,6 +148,7 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                             if not value.get('canRetest') and value['humanReview']['status']=='current':value['humanReview']['status']='historical'
                         self.send(200,value);return
                 raise ValueError('Unknown endpoint.')
+            except __import__('work_cancellation').Unverified as e:self.send(409,{'error':str(e)})
             except PermissionError as e:self.send(403,{'error':str(e)})
             except (ValueError,OSError,KeyError,StopIteration,subprocess.SubprocessError) as e:self.send(409,{'error':str(e)})
         def do_POST(self):
@@ -163,6 +164,7 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                     if self.path=='/api/goals':value=app.create(data)
                     elif len(parts)==5 and parts[4]=='revise':value=app.queue(parts[3],'plan',data)
                     elif len(parts)==5 and parts[4]=='approve':value=app.approve(parts[3],data)
+                    elif len(parts)==5 and parts[4]=='stop':value=app.request_stop(parts[3],data)
                     elif len(parts)==5 and parts[4]=='followup':value=app.followup(parts[3],data)
                     else:raise ValueError('Unsupported goal action')
                     self.send(200,dict(value,project_id=key));return
@@ -180,6 +182,7 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                     if not all(isinstance(v,list) and all(isinstance(x,str) for x in v) for v in (required,forbidden)):raise ValueError('Claim arrays required.')
                     value={'saved':str(h.preserve_case(path,required,forbidden))}
                 self.send(200,value)
+            except __import__('work_cancellation').Unverified as e:self.send(409,{'error':str(e)})
             except PermissionError as e:self.send(403,{'error':str(e)})
             except (ValueError,OSError,KeyError,TypeError,subprocess.SubprocessError) as e:self.send(409,{'error':str(e)})
         def log_message(self,*args):pass

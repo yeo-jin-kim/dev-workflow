@@ -6,8 +6,11 @@ from development_loop import lock,execute
 from delivery_evidence import git,manifest,fingerprint
 from review_intake import control_file,durable as save,strict_read as read
 import human_review
+import work_cancellation as cancel
 
-ACTIVE={'planning','executing'}
+STOPPING={'stop_requested','stopping'}
+ACTIVE={'planning','executing'}|STOPPING
+_LAUNCHED={}
 
 def text(value,limit=8000):
     if not isinstance(value,str) or not 1<=len(value.strip())<=limit:raise ValueError('Nonempty bounded text required / 내용을 입력하세요')
@@ -54,7 +57,8 @@ def safe_path(name,root):
 def baseline(root,p):
     if git(root,'status','--porcelain'):raise ValueError('Target has uncommitted work / 대상 저장소의 미커밋 변경을 먼저 정리하세요')
     remote=p['delivery']['remote'];base=p['delivery']['base']
-    observed=subprocess.check_output(['git','ls-remote',remote,'refs/heads/'+base],cwd=root,text=True,stderr=subprocess.PIPE,timeout=15).strip()
+    argv=['git','ls-remote',remote,'refs/heads/'+base]
+    observed=cancel.capture(argv,root,15) if cancel.scope() else subprocess.check_output(argv,cwd=root,text=True,stderr=subprocess.PIPE,timeout=15).strip()
     if not observed:raise ValueError('Publication base unavailable')
     base_sha=observed.split()[0]
     git(root,'cat-file','-e',base_sha+'^{commit}')
@@ -120,14 +124,29 @@ class Console:
                     _,s,_=self.load(key);s.update(phase='draft_failed',reason=str(error));self.record(folder,s,'operation_failed',{'operation':'planning_setup','reason':str(error)})
                 return self.view(key)
     def view(self,key):
-        folder,s,events=self.load(key);value={k:s.get(k) for k in ['id','goal','phase','revision','plan','draft_hash','context','created_at','updated_at','reason','job_id','request','result']}
-        if s['phase'] in ACTIVE:
+        _,recorded,_=self.load(key);owned=_LAUNCHED.get(recorded.get('claim'))
+        if owned is not None and owned.poll() is not None:_LAUNCHED.pop(recorded['claim'],None)
+        self.reconcile_stop(key)
+        folder,s,events=self.load(key);value={k:s.get(k) for k in ['id','goal','phase','revision','plan','draft_hash','context','created_at','updated_at','reason','job_id','request','result','stop']}
+        if s['phase'] in {'planning','executing'}:
             receipt=folder/(s['claim']+'.process.json')
             if receipt.exists():
                 pid=read(receipt)['pid'];observed=subprocess.run(['ps','-ww','-p',str(pid),'-o','command='],capture_output=True,text=True)
                 if observed.returncode or str(Path(__file__).resolve()) not in observed.stdout or s['claim'] not in observed.stdout:
-                    value.update(phase='interrupted',reason='Background process ended without a final receipt; no automatic replay / 실행 중단 기록을 확인하세요. 자동 재실행하지 않습니다')
-            elif time.time()-s['updated_at']>30:value.update(phase='interrupted',reason='Launch receipt missing; no automatic replay / 실행 기록이 없어 자동 재실행하지 않습니다')
+                    value.update(phase='stopping',reason='Execution termination unverified; reconciliation required / 실행 종료 확인 필요·후속 작업 차단')
+            elif time.time()-s['updated_at']>30:value.update(phase='stopping',reason='Launch receipt missing; termination unverified / 실행 기록 누락·종료 확인 필요')
+        if value['phase']=='stopping' and s['phase'] in {'planning','executing'}:
+            with lock(folder/'action.lock'):
+                _,current,_=self.load(key)
+                if current['phase'] in {'planning','executing'} and current['claim']==s['claim']:
+                    current.update(phase='stopping',reason=value['reason']);self.record(folder,current,'stop_unverified',{'reason':value['reason']});s=current
+                else:s=current;value['phase']=current['phase'];value['reason']=current.get('reason')
+        if s['phase'] in STOPPING and not (folder/(s['claim']+'.stop-complete.json')).exists():
+            receipt=folder/(s['claim']+'.process.json')
+            if receipt.exists():
+                pid=read(receipt)['pid'];process=subprocess.run(['ps','-ww','-p',str(pid),'-o','command='],capture_output=True,text=True)
+                if process.returncode or s['claim'] not in process.stdout:value.update(phase='stopping',reason='Termination unverified; operator reconciliation required / 종료 확인 필요·운영자 확인 전까지 중지 중 유지')
+        value['stop_binding']=s.get('cancel_scope_hash');value['can_stop']=s['phase'] in ACTIVE and bool(s.get('cancel_scope_hash'))
         value['approved']=bool(s.get('approval'));value['history']=events;value['can_approve']=s['phase']=='contract_ready' and not s['plan']['decisions']
         if s.get('job_id'):
             try:
@@ -144,13 +163,13 @@ class Console:
         for f in self.root.iterdir():
             if not f.is_dir() or not re.fullmatch('[a-f0-9]{32}',f.name):continue
             try:
-                _,s,_=self.load(f.name);entry={k:s.get(k) for k in ['id','goal','phase','updated_at','revision']};entry['phase']=self.view(f.name)['phase'] if s['phase'] in ACTIVE else s['phase'];result.append(entry)
+                _,s,_=self.load(f.name);entry={k:s.get(k) for k in ['id','goal','phase','updated_at','revision']};entry['phase']=self.view(f.name)['phase'] if s['phase'] in ACTIVE else s['phase'];entry['blocks_new_work']=s['phase'] in ACTIVE;result.append(entry)
             except (ValueError,OSError,KeyError) as error:
                 if str(error)=='Goal belongs to a different registered project':continue
                 result.append({'id':f.name,'goal':'History needs verification / 이력 확인 필요','phase':'history_invalid','updated_at':f.stat().st_mtime,'revision':None})
         return sorted(result,key=lambda v:v['updated_at'],reverse=True)
     def available(self,key=None):
-        if any(row['id']!=key and row['phase'] in (ACTIVE|{'history_invalid'}) for row in self.listing()):raise ValueError('Another goal is active; wait for it to stop / 다른 목표의 실행이 끝난 뒤 진행하세요')
+        if any(row['id']!=key and (row.get('blocks_new_work') or row['phase'] in (ACTIVE|{'history_invalid'})) for row in self.listing()):raise ValueError('Another goal is active; wait for it to stop / 다른 목표의 실행이 끝난 뒤 진행하세요')
     def queue(self,key,operation,data,initial=False):
         if initial:return self._queue(key,operation,data,initial=True)
         with lock(self.root/'intake.lock'):
@@ -159,7 +178,7 @@ class Console:
         folder=self.folder(key)
         with lock(folder/'action.lock'):
             folder,s,_=self.load(key)
-            if s['phase'] in ACTIVE or s.get('approval'):raise ValueError('Action already started; an approved goal cannot be rewritten / 이미 시작한 작업은 다시 실행하거나 덮어쓸 수 없습니다')
+            if s['phase'] in ACTIVE or s.get('approval') or s.get('stop'):raise ValueError('Action already started; an approved goal cannot be rewritten / 이미 시작한 작업은 다시 실행하거나 덮어쓸 수 없습니다')
             if operation=='plan':
                 if not initial:
                     if set(data)!={'draft_hash','instruction','answers'} or data['draft_hash']!=s.get('draft_hash'):raise ValueError('Refresh the current contract before replying')
@@ -178,6 +197,7 @@ class Console:
                 s.pop('reason',None);s.pop('result',None);s['phase']='planning';s['context']=captured;s['revision']+=1;s['planning_budget']={'wall':time.time(),'mono':time.monotonic(),'seconds':self.cfg['planning_seconds']};s['plan']=None;s['draft_hash']=None
             else:raise ValueError('Unknown operation')
             claim=uuid.uuid4().hex;s['claim']=claim
+            s['cancel_scope'],s['cancel_scope_hash']=cancel.prepare(jobs.ROOT,folder,s,'plan')
             self.record(folder,s,'planning_requested',{'revision':s['revision'],'context':captured,'claim':claim})
         self.launch(key,'plan',claim)
         return self.view(key)
@@ -196,31 +216,106 @@ class Console:
             now,mono=time.time(),time.monotonic()
             s['approval']={'draft_hash':s['draft_hash'],'at':now,'monotonic':mono,'deadline':now+s['request']['seconds'],'monotonic_deadline':mono+s['request']['seconds'],'include_inherited':data['include_inherited'],'reference':'Owner approved this exact displayed goal contract using the private operator capability in the local console; account identity is not asserted'}
             s['phase']='executing';s['claim']=uuid.uuid4().hex
+            s['cancel_scope'],s['cancel_scope_hash']=cancel.prepare(jobs.ROOT,folder,s,'run')
             self.record(folder,s,'execution_approved',dict(s['approval'],claim=s['claim']))
         self.launch(key,'run',s['claim']);return self.view(key)
+    def acknowledge_stop(self,folder,claim):
+        with lock(folder/'action.lock'):
+            _,state,_=self.load(folder.name)
+            if not state.get('stop'):state['stop']=read(cancel.scope()['stop']);self.record(folder,state,'stop_requested_recovered',state['stop'])
+            state['phase']='stopping';state['reason']='Waiting for verified process termination / 실행 종료 확인 중';self.record(folder,state,'stop_acknowledged',{'claim':claim})
+        try:cancel.completion(cancel.scope())
+        except (Exception,cancel.Unverified) as error:
+            with lock(folder/'action.lock'):
+                _,state,_=self.load(folder.name);state['reason']='Termination needs verification / 종료 확인 필요: '+str(error);self.record(folder,state,'stop_unverified',{'reason':state['reason']})
+    def request_stop(self,key,data):
+        if set(data)!={'binding','reason'}:raise ValueError('Exact stop binding and reason required')
+        reason=text(data['reason'],2000);folder,state,_=self.load(key)
+        if not state.get('cancel_scope_hash') or data['binding']!=state['cancel_scope_hash']:raise ValueError('Stale/legacy stop binding; refresh the selected goal')
+        bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        with cancel.boundary(bound,allow_stop=True):
+            with lock(folder/'action.lock'):
+                _,state,_=self.load(key)
+                if state.get('cancel_scope_hash')!=data['binding']:raise ValueError('Execution identity changed')
+                if not state.get('stop'):
+                    if state['phase'] not in ACTIVE:raise ValueError('Goal already finished; no stop applied')
+                    receipt=cancel.request(bound,reason);state.update(phase='stop_requested',stop=receipt,reason='Stop requested; current admitted command may finish / 중지 요청됨·이미 시작한 명령의 안전 종료 대기')
+                    self.record(folder,state,'stop_requested',receipt)
+        return self.view(key)
+    def reconcile_stop(self,key):
+        folder,state,_=self.load(key)
+        if not state.get('stop') and state.get('cancel_scope_hash'):
+            bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+            if cancel.requested(bound):
+                with lock(folder/'action.lock'):
+                    _,state,_=self.load(key)
+                    if not state.get('stop'):
+                        state.update(phase='stop_requested',stop=read(bound['stop']));self.record(folder,state,'stop_requested_recovered',state['stop'])
+        if state['phase'] not in STOPPING or not state.get('stop'):return
+        complete=folder/(state['claim']+'.stop-complete.json')
+        if not complete.exists():return
+        try:
+            bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash']);proof=read(complete)
+            if proof['scope_hash']!=bound['hash'] or not cancel.requested(bound):raise ValueError('Stop completion differs')
+            launch=folder/(state['claim']+'.process.json')
+            if proof['kind']=='not_started':
+                if launch.exists() or state.get('job_id'):raise ValueError('Unexpected launch/allocation')
+            elif proof['kind']=='quiescent':
+                receipt=read(launch)
+                if receipt['claim']!=state['claim'] or receipt['pid']!=proof['root_pid']:raise ValueError('Root identity differs')
+                process=subprocess.run(['ps','-ww','-p',str(receipt['pid']),'-o','command='],capture_output=True,text=True)
+                if not process.returncode and state['claim'] in process.stdout and str(Path(__file__).resolve()) in process.stdout:return
+                cancel.verify(bound,proof['root_pid'])
+            else:raise ValueError('Unknown stop proof')
+            with lock(folder/'action.lock'):
+                _,state,_=self.load(key)
+                if state['phase'] not in STOPPING:return
+                job=None
+                if state.get('job_id'):
+                    expected=jobs.sha({'policy':str((jobs.ROOT/'projects/.local'/('console-'+key+'-policy.json')).resolve()),'incident':'console-'+key})
+                    if state['job_id']!=expected:raise ValueError('Unexpected work-item identity')
+                    if (jobs.location(expected)/'state.json').exists():job=jobs.finalize_stop(expected,bound['hash'],bound['path'])
+                    elif jobs.allocation_path(expected).exists():raise ValueError('Partial allocation needs reconciliation')
+                state.update(phase='stopped',reason='Stopped; changes and evidence preserved / 중지 완료·변경과 근거 보존');state['stop'].update(completed_at=time.time(),work_item=job,publication_commands=cancel.publication_observations(bound))
+                self.record(folder,state,'stop_completed',{'scope_hash':bound['hash'],'work_item':job,'proof':str(complete)})
+        except (Exception,cancel.Unverified) as error:
+            # Never invent termination or signal an unverified PID.
+            reason='Stopping; termination needs verification / 중지 중·종료 확인 필요: '+str(error)
+            try:
+                with lock(folder/'action.lock'):
+                    _,current,_=self.load(key)
+                    if current['phase'] in STOPPING and current.get('reason')!=reason:
+                        current.update(phase='stopping',reason=reason);self.record(folder,current,'stop_unverified',{'reason':reason})
+            except BlockingIOError:pass
+            return
     def followup(self,key,data):
         if set(data)!={'instruction','client_id'}:raise ValueError('Follow-up direction required')
         _,s,_=self.load(key)
-        if s['phase'] in ACTIVE and self.view(key)['phase'] in ACTIVE:raise ValueError('Wait for the active task to stop')
+        if s['phase'] in ACTIVE:raise ValueError('Wait for the active task to stop')
         instruction=text(data['instruction'],4000)
         return self.create({'goal':text(s['goal']+'\nFollow-up direction / 후속 지시: '+instruction),'seconds':s['request']['seconds'],'cycles':s['request']['cycles'],'client_id':data['client_id']},parent={'goal_id':key,'directions':s['directions']+[{'instruction':instruction,'answers':{}}]})
 
     def launch(self,key,operation,claim):
         folder=self.folder(key);receipt=folder/(claim+'.process.json')
         if receipt.exists():raise ValueError('Launch receipt already exists; no duplicate launch')
+        _,state,_=self.load(key);bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
         process=None;log=None
         try:
             log=(folder/(operation+'-'+claim+'.log')).open('ab')
-            process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'process','--profile',str(self.path),'--id',key,'--operation',operation,'--claim',claim],cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True)
+            with cancel.boundary(bound):process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'process','--profile',str(self.path),'--id',key,'--operation',operation,'--claim',claim],cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True)
+            _LAUNCHED[claim]=process
             save(receipt,{'pid':process.pid,'claim':claim,'operation':operation,'at':time.time()},exclusive=True)
+        except cancel.Cancelled:
+            save(folder/(claim+'.stop-complete.json'),{'scope_hash':bound['hash'],'kind':'not_started','at':time.time()},exclusive=True)
         except Exception as error:
             if process is not None:
                 try:os.killpg(process.pid,signal.SIGTERM)
                 except ProcessLookupError:pass
+                _LAUNCHED.pop(claim,None)
                 try:process.wait(timeout=3)
                 except subprocess.TimeoutExpired:os.killpg(process.pid,signal.SIGKILL);process.wait()
             with lock(folder/'action.lock'):
-                _,s,_=self.load(key);s.update(phase='interrupted',reason=str(error));self.record(folder,s,'launch_failed',{'operation':operation,'reason':str(error)})
+                _,s,_=self.load(key);s.update(phase='stopping',reason='Launch termination needs verification / 실행 시작·종료 확인 필요: '+str(error));self.record(folder,s,'launch_failed',{'operation':operation,'reason':str(error)})
         finally:
             if log is not None:log.close()
     def await_launch(self,folder,claim):
@@ -272,6 +367,7 @@ class Console:
         budget=s['planning_budget'];wall=budget['wall']+budget['seconds'];mono=budget['mono']+budget['seconds'];left=min(wall-time.time(),mono-time.monotonic())
         if left<=0:raise TimeoutError('Contract drafting allowance exhausted')
         code=execute([sys.executable,str(jobs.ROOT/'tools/node_job.py'),'--command',str(command),'--job',str(folder/('planner-watchdog-'+revision+'.json')),'--parent',str(os.getpid()),'--deadline-monotonic',str(mono),'--deadline-wall',str(wall),'--cwd',str(self.target)],jobs.ROOT,folder/('planner-supervisor-'+revision+'.log'),left+5)
+        cancel.check()
         if code:raise ValueError('Contract drafting did not complete; raw private log retained / 계약 작성이 완료되지 않았습니다')
         result=self.validate_plan(read(output));check_context(self.path,s['context']);return result
     def planner_child(self,key,claim):
@@ -300,12 +396,18 @@ class Console:
         for path,value in [(contract_path,contract),(guide_path,plan['guide']),(project_path,project),(policy_path,policy)]:save(path,value,exclusive=True)
         return policy_path,delivery['head'],{'incidentId':name,'route':'development','summary':plan['summary'],'payload':{}}
     def process(self,key,operation,claim):
+        _,state,_=self.load(key)
+        scope=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        if scope['value']['operation']!=operation or scope['value']['claim']!=claim or scope['value']['goal_id']!=key:raise ValueError('Worker scope differs')
+        with cancel.bound(state['cancel_scope'],state['cancel_scope_hash']):return self._process(key,operation,claim)
+    def _process(self,key,operation,claim):
         folder=self.folder(key)
         with lock(folder/'process.lock'):
             self.await_launch(folder,claim)
             _,s,_=self.load(key)
-            if s.get('claim')!=claim or s['phase']!=('planning' if operation=='plan' else 'executing'):raise ValueError('Superseded/duplicate worker claim')
+            if s.get('claim')!=claim or s['phase'] not in ({'planning' if operation=='plan' else 'executing'}|STOPPING):raise ValueError('Superseded/duplicate worker claim')
             try:
+                cancel.check()
                 check_context(self.path,s['context'])
                 if jobs.sha(self.cfg)!=s['context']['profile_sha256']:raise ValueError('Registered project changed')
                 if operation=='plan':
@@ -313,6 +415,7 @@ class Console:
                     with lock(folder/'action.lock'):
                         _,s,_=self.load(key)
                         if s.get('claim')!=claim:raise ValueError('Superseded planner')
+                        cancel.check()
                         s['plan']=plan;s['draft_hash']=jobs.sha({'plan':plan,'revision':s['revision'],'context':s['context'],'request':s['request'],'directions':s['directions']});s['phase']='decision_required' if plan['decisions'] else 'contract_ready'
                         self.record(folder,s,'contract_drafted',{'revision':s['revision'],'draft_hash':s['draft_hash'],'plan':plan})
                 elif operation=='run':
@@ -326,7 +429,7 @@ class Console:
                         expected=jobs.sha({'policy':str(policy.resolve()),'incident':request['incidentId']})
                         with lock(folder/'action.lock'):
                             _,s,_=self.load(key);s['job_id']=expected;self.record(folder,s,'engine_allocation_requested',{'job_id':expected,'branch':branch,'approval_deadline':approved['deadline']})
-                        state=jobs.submit(policy,request,deadline=min(approved['deadline'],time.time()+left))
+                        with cancel.boundary():state=jobs.submit(policy,request,deadline=min(approved['deadline'],time.time()+left))
                         if state['id']!=expected:raise ValueError('Engine allocation differs from approved identity')
                         with lock(folder/'action.lock'):
                             _,s,_=self.load(key);s['job_id']=state['id'];self.record(folder,s,'engine_allocated',{'job_id':state['id'],'deadline':state['deadline'],'max_cycles':state['max_cycles'],'branch':branch})
@@ -334,9 +437,16 @@ class Console:
                     with target_lock(self.target):outcome=self.postflight(s,state['id'],branch)
                     result={k:outcome.get(k) for k in ['status','source_sha','canRetest','reason','report','deadline']}
                     with lock(folder/'action.lock'):
-                        _,s,_=self.load(key);s['result']=result;s['phase']='ready_for_review' if outcome.get('canRetest') else 'decision_required';self.record(folder,s,'execution_finished',result)
+                        _,s,_=self.load(key);cancel.check();s['result']=result;s['phase']='ready_for_review' if outcome.get('canRetest') else 'decision_required';self.record(folder,s,'execution_finished',result)
                 else:raise ValueError('Unknown operation')
+            except cancel.Cancelled:
+                self.acknowledge_stop(folder,claim)
+            except cancel.Unverified as error:
+                with lock(folder/'action.lock'):
+                    _,s,_=self.load(key);s.update(phase='stopping',reason=str(error));self.record(folder,s,'stop_unverified',{'reason':str(error)})
             except (Exception,KeyboardInterrupt) as error:
+                if cancel.requested(cancel.scope()):
+                    self.acknowledge_stop(folder,claim);return
                 with lock(folder/'action.lock'):
                     _,s,_=self.load(key);s.update(phase='decision_required' if operation=='run' else 'draft_failed',reason=str(error));self.record(folder,s,'operation_failed',{'operation':operation,'reason':str(error)})
 

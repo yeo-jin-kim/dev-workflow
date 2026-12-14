@@ -81,6 +81,14 @@ def deliver(folder,state,route,target,quality=False):
 
 
 def execute(key):
+    _,state,_,_,_=jobs.load(key)
+    binding=state.get('cancellation')
+    if not binding:return _execute(key)
+    import work_cancellation as cancel
+    with cancel.bound(binding['path'],binding['hash']):
+        cancel.check();return _execute(key)
+
+def _execute(key):
     folder,state,request,route,target=jobs.load(key)
     if route['engine'] != 'node' and os.getpid()==os.getpgrp():os.environ['DEV_WORKFLOW_GROUP_BOUNDARY']=str(os.getpgrp())
     if state['status']!='dispatched':raise ValueError('Only the durable single dispatch may invoke this stage')

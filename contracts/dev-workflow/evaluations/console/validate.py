@@ -2,7 +2,7 @@
 import hashlib,json,sys
 from pathlib import Path
 out,root=Path(sys.argv[1]),Path(sys.argv[2]);r=json.loads((out/'browser-result.json').read_text())
-expected=['registered_targets_visible','new_target_has_separate_input','project_input_restored','create_routes_to_selected_target','old_project_rows_ignored','other_project_draft_retained','workflow_create_has_own_binding','history_links_bind_project','old_project_detail_ignored','target_locked_during_approval','approval_keeps_original_target']
+expected=['registered_targets_visible','new_target_has_separate_input','project_input_restored','create_routes_to_selected_target','old_project_rows_ignored','other_project_draft_retained','workflow_create_has_own_binding','history_links_bind_project','old_project_detail_ignored','target_locked_during_approval','approval_keeps_original_target','active_goal_has_stop_action','stop_request_binds_exact_goal','pending_stop_prevents_duplicate_and_followup','verified_stop_offers_only_new_followup']
 def require(condition,reason):
     if not condition:raise ValueError(reason)
 require(r['status']=='PASS' and 'HeadlessChrome' in r['userAgent'],'Actual Chrome pass required')

@@ -83,7 +83,7 @@ original planning window expires. The existing execution watchdog/budget governs
 implementation. Server restart does not renew work. Missing/dead launch receipts
 show interruption; ambiguous execution is never replayed automatically. Restart
 the same configured server to reopen history. Login startup is not installed by
-the UI. This first console has no stop button; existing execution deadlines/watchdogs remain in force.
+the UI. The console now supports claim-bound cooperative Stop; existing execution deadlines/watchdogs remain in force.
 
 The existing Host/Origin/session-token checks protect all new API routes. Goal history, drafting and execution approval additionally require a private operator capability key stored with mode0600 inside the private console directory; `/api/session` never supplies that key. The server prints the private startup link locally. Do not share that capability link. The
 server binds only `127.0.0.1`. Session tokens prevent cross-site requests; the separate operator key limits access to its holder. Neither establishes an account-backed human identity or makes this a multiuser/remote service.
@@ -171,6 +171,63 @@ providers are plumbing evidence, not real remote/model certification.
 
 Local validation for this extension: full controller suite 346 passed in 366.964 seconds before the final evaluator fix; five focused checks passed afterward, including optimized-Python failure rejection. Eleven actual-Chrome scenarios passed with controlled API replies. Independent review identified the evaluator assertion issue; the explicit-check correction passed independent source follow-up. These counts are regression evidence, not arbitrary development-goal correctness. Exact pushed-revision CI is recorded separately.
 
+
+## Safe stop — 2026-12-15
+
+Active planning and execution expose **Stop this goal**. The UI distinguishes
+stop requested, stopping and stopped. Its request carries the current immutable
+scope hash (project profile, goal, revision, draft hash, operation and random claim)
+plus a bounded reason. Stale/cross-project requests are refused and repeated
+requests retain the first durable request rather than adding execution or time.
+Older runs without a cancellation scope cannot be retroactively signaled.
+
+The shared boundary lock orders stop acceptance against command admission and
+actual spawn. Whichever obtains that boundary first wins: an already admitted
+command may finish under its original time limit; a recorded stop prevents the
+next command, allocation or repair cycle. This is cooperative cancellation, not
+an immediate-force-kill button or a new latency guarantee. Existing timeout and
+parent-death watchdog behavior remains. Read-only termination inspections and
+record writes remain allowed. A stop is persisted before the goal journal update;
+a crash between those writes recovers the original request without renewing work.
+
+Claim-bound process receipts track commands and watchdogs. A worker acknowledges
+stop and confirms controlled child groups quiescent, then exits. Only after the
+root process has ended and the current group/receipt checks pass does the console
+record **Stopped**. A command killed by its owning deadline watchdog may retain
+an incomplete raw receipt; that watchdog's finished/quiescent group proof, not an
+invented command success, closes the termination check. Missing receipts, unknown
+launch windows or still-active groups remain **Stopping / verification required**
+and block a new active goal. A live recorded root PID, including possible PID reuse, blocks completion without signaling it. The stop endpoint never signals a supplied PID.
+Known Popen-owned watchdog groups retain their existing deadline/exit cleanup;
+processes escaping those groups are not contained by an OS security boundary. Scoped shared-group commands additionally require a matching running watchdog receipt and a dedicated session; an environment string alone is insufficient.
+
+Cancellation uses a dedicated control exception so generic failure recovery does
+not retry, repair or publish an incomplete candidate after a stop. The allocated
+work item becomes terminal stopped without changing its allocation journal,
+deadline, cycle ceiling or captured evidence. The original allocation journal pins the cancellation binding; direct runner and stage entry points enforce it even without inherited environment. A completed in-flight commit/push
+is preserved and its command receipt remains visible; a successful push command
+is not a fresh remote-state verification or human acceptance. No rollback,
+discard, graph apply, merge or live-controller adoption is added.
+
+Server restart keeps the request and detached execution scope. The same console
+can reconcile completion from bound acknowledgements, never by replaying work.
+A stopped goal cannot be rewritten/reapproved. **Draft follow-up contract** creates
+a new linked, unapproved goal retaining owner directions. A dirty partial candidate
+still requires explicit reconciliation before drafting against a clean baseline;
+stop does not commit or erase unfinished changes automatically.
+
+Validation uses temporary Git targets and actual subprocess groups with synthetic
+model/browser/GitHub CLIs: planning stop rejects draft adoption, implementation
+stop blocks checks/retries/publication, and an already admitted push to a temporary
+bare remote finishes and remains preserved without subsequent CI. An unrelated
+sleeper stays alive. Separate cases check stale claims, another project's stop,
+pre-launch stop, duplicate requests, crash-before-journal recovery, missing
+watchdog proof and new follow-up approval. Unknown/incomplete process receipts and shared commands without a verified owning group fail closed. A watchdog rechecks interruption, parent and its original deadline inside the admission boundary before spawning. Actual Chrome exercises the rendered
+production UI with controlled API replies; this is not live-model quality proof.
+
+
+Validation: 361 tests passed in three fixed groups before final proof hardening. A subsequent 363-test full run exposed one existing deadline-reason compatibility failure; the original reason was restored, then 16 stop/process and five watchdog tests passed. Fifteen actual-Chrome controlled-API scenarios passed; a separate disposable local-server rehearsal reached verified stopped with real process groups. These checks use synthetic providers, not live-model quality certification. Final independent source review passed for the documented managed-group contract. Failed/timed-out review attempts remain private; final source review and exact-head push CI are recorded in the revision-bound delivery receipt.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -249,7 +306,7 @@ python tools/handoff_server.py --port 8788 --goals-profile projects/.local/cora-
 감시기와 한도를 사용한다. 서버 재시작은 작업 시간을 갱신하지 않는다. 실행 기록이
 없거나 프로세스가 사라지면 중단으로 표시하며 불명확한 실행을 자동 재시도하지
 않는다. 같은 설정으로 서버를 다시 열면 이력을 조회할 수 있다. UI가 로그인 자동
-시작을 설치하지는 않는다. 이번 첫 콘솔에는 중지 버튼이 없으며 기존 실행 마감·감시기는 유지한다.
+시작을 설치하지는 않는다. 콘솔은 실행 식별자에 묶인 협력적 중지를 지원하며 기존 실행 마감·감시기는 유지한다.
 
 새 API도 기존 Host·Origin·세션 토큰 검사를 사용한다. 목표 이력·계약 작성·실행 승인에는 별도의 비공개 운영자 접근키도 필요하며 콘솔의 비공개 디렉터리 안에 mode0600으로 저장한다. `/api/session`은 이 키를 제공하지 않는다. 서버가 로컬에 출력하는 비공개 실행 링크를 공유하지 않는다. 서버는 `127.0.0.1`에만
 바인딩한다. 세션 토큰은 교차 사이트 요청을 막고 별도 운영자 키는 소지자에게 접근을 제한한다. 어느 쪽도 계정에 연결된 사람의 신원을 인증하거나 다중 사용자·원격 서비스로 만드는 기능은 아니다.
@@ -323,3 +380,49 @@ python tools/handoff_server.py --port 8791 --goals-registry projects/.local/cons
 확인한다. 이 합성 제공자는 연결 근거이며 실제 원격·모델 인증이 아니다.
 
 이번 확장의 로컬 검증: 마지막 평가기 수정 전 실행기 전체346개가366.964초에 통과했고, 이후 최적화 Python 실패 거부를 포함한 집중 검사5개가 통과했다. 합성 API 응답을 사용하는 실제 Chrome 시나리오11개도 통과했다. 독립 검토가 평가기의 assertion 문제를 찾아냈으며 명시적 판정으로 바꾼 수정은 독립 소스 재검토를 통과했다. 이 숫자는 회귀 근거이며 임의 개발 목표의 정확성을 보증하지 않는다. 실제 push 버전의 CI는 별도로 기록한다.
+
+## 안전한 중지 — 2026-12-15
+
+계약 작성·실행 중인 목표에 **이 작업 중지**를 제공한다. 화면은 중지 요청됨·중지 중·
+중지 완료를 구분한다. 요청에는 현재 고정 범위 해시(프로젝트 설정·목표·개정·초안
+해시·동작·무작위 실행 식별자)와 길이가 제한된 사유를 포함한다. 오래된 요청과
+다른 대상의 요청은 거부하며 반복 요청은 실행·시간을 추가하지 않고 최초 저장
+요청을 유지한다. 중지 범위가 없는 이전 실행에 소급해서 신호를 보내지 않는다.
+
+공유 경계 잠금이 중지 접수와 명령 허용·실제 시작의 순서를 정한다. 경계를 먼저
+획득한 동작이 우선하며 이미 허용된 명령은 원래 시간 한도 안에서 끝날 수 있다.
+저장된 중지는 다음 명령·배정·수정 주기를 막는다. 즉시 강제 종료나 새로운 지연
+시간 보장이 아닌 협력적 중지다. 기존 시간 초과·부모 종료 감시를 유지한다.
+종료를 확인하는 읽기 전용 조회와 기록 쓰기는 허용한다. 중지를 먼저 저장한 뒤
+목표 기록을 갱신하므로 두 쓰기 사이에 죽어도 원래 요청을 복구하고 작업을 갱신하지 않는다.
+
+실행 식별자에 묶인 프로세스 기록으로 명령·감시기를 추적한다. 작업자가 중지를
+확인하고 관리하는 하위 그룹의 종료를 확인한 뒤 자신도 종료한다. 최상위 프로세스가
+끝나고 현재 그룹·기록 검사를 통과한 뒤에만 **중지 완료**로 기록한다. 소유한 시간
+감시기에 의해 종료된 명령의 원시 기록은 미완료로 남을 수 있으며, 명령 성공을
+만들어내지 않고 해당 감시기의 종료·그룹 비활성 근거로 종료 검사를 마친다.
+기록 누락·불명확한 시작 구간·활성 그룹은 **중지 중·확인 필요**로 유지하고 새 활성
+목표를 막는다. 기록된 루트 PID에 살아 있는 프로세스가 있으면 번호 재사용 가능성도 포함해 완료를 막고 신호를 보내지 않는다. 중지 API는 전달받은 PID에 신호를 보내지 않는다. 실제 Popen으로
+소유한 감시 그룹은 기존 마감·종료 정리를 유지하며 그룹 밖으로 벗어나는 프로세스를
+운영체제 보안 경계로 가두지는 않는다. 범위가 있는 공유 그룹 명령은 일치하는 실행 중 감시 기록과 독립 세션도 확인하며 환경 변수 문자열만으로 허용하지 않는다.
+
+중지는 전용 제어 예외를 사용하므로 일반 실패 복구가 중지 후 재시도·수정·미완료
+후보 게시를 하지 않는다. 배정된 작업은 원래 배정 기록·마감·수정 주기 상한·근거를
+바꾸지 않고 종료 상태가 된다. 원래 배정 기록에 중지 연결을 고정하고 실행기·단계의 직접 진입에서도 환경 변수 계승 여부와 무관하게 강제한다. 이미 진행 중이던 commit/push가 끝나면 해당 결과와
+명령 근거를 보존하며, push 명령 성공을 새로운 원격 상태 확인이나 사용자 수락으로
+취급하지 않는다. 되돌림·폐기·그래프 적용·병합·실행 중인 실행기 반영은 추가하지 않는다.
+
+서버를 재시작해도 요청과 분리 실행 범위를 유지한다. 같은 콘솔에서 고정 확인
+기록으로 종료를 확인하며 작업을 재실행하지 않는다. 중지한 목표를 덮어쓰거나 다시
+승인할 수 없다. **후속 계약 작성**은 사용자 지시를 계승한 새 연결 미승인 목표를
+만든다. 부분 후보에 미커밋 변경이 있으면 깨끗한 기준선의 계약 작성 전에 명시적인
+정리가 필요하며, 중지가 미완료 변경을 자동 커밋하거나 지우지 않는다.
+
+검증은 임시 Git 대상·실제 별도 프로세스 그룹과 합성 모델·브라우저·GitHub CLI를
+사용한다. 계획 중지는 초안 채택을 막고 구현 중지는 검사·재시도·게시를 막으며,
+이미 허용된 임시 bare 원격 push는 완료·보존하면서 이후 CI를 시작하지 않는다.
+무관한 대기 프로세스는 살아 있다. 오래된 실행 식별자·다른 대상의 중지·시작 전
+중지·중복 요청·목표 기록 전 중단 복구·감시 근거 누락·후속 새 승인도 별도로 검사한다. 알 수 없거나 불완전한 프로세스 기록과 검증된 소유 그룹이 없는 공유 명령은 완료로 처리하지 않는다. 감시기는 실제 시작 직전의 승인 경계 안에서 중단·부모·원래 마감을 다시 확인한다.
+실제 Chrome은 합성 API 응답으로 운영 UI 렌더링을 검사하며 실제 모델 품질 증명은 아니다.
+
+검증: 최종 종료 근거 보강 전 고정 세 그룹으로 361개 검사를 통과했다. 이후 전체 363개 검사에서 기존 마감 상태명 호환성 실패 1건이 나왔고, 원래 상태명을 복원한 뒤 중지·프로세스 16개와 감시기 5개 검사를 통과했다. 실제 Chrome의 통제된 API 시나리오 15개를 통과했고, 별도의 임시 로컬 서버 시험에서는 실제 프로세스 그룹으로 중지 완료까지 확인했다. 합성 제공자를 사용한 검사이며 실제 모델 품질 인증은 아니다. 문서에 명시한 관리 그룹 범위에 대한 최종 독립 소스 검토를 통과했다. 실패·시간 초과 검토 기록은 비공개로 보존하고 최종 소스 검토와 정확한 HEAD의 push CI는 버전에 연결된 전달 기록에 남긴다.

@@ -631,6 +631,11 @@ The existing review server now serves `/develop` with an operator-owned `--goals
 
 The goal console supports an operator-owned `--goals-registry` and a CoRA/dev-workflow target selector with separate drafts/history and server-enforced goal/profile binding. dev-workflow work runs in a separate existing candidate checkout under the unchanged live controller, retaining external checks, independent review and push CI. No automatic controller adoption or merge is added. See [target selection and self-development boundaries](docs/08-goal-development-console.md).
 
+
+## Safe goal cancellation — 2026-12-15
+
+The goal console now records claim-bound cooperative stop requests, blocks further command/repair/publication admission, and shows stopped only after the root and controlled groups are verified ended. An admitted command may finish under its existing deadline. Missing proof stays stopping; changes and completed publication are preserved. Restart does not replay or renew the allowance; further work requires a new linked contract and approval. See [stop protocol and validation limits](docs/08-goal-development-console.md).
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -1200,3 +1205,7 @@ JavaScript 문법·diff 형식 검사는 통과했고 브라우저 조작이나 
 ## 개발 대상 선택 — 2026-12-11
 
 목표 콘솔에 운영자 소유 `--goals-registry`와 CoRA/dev-workflow 대상 선택기를 추가했다. 초안·이력을 분리하고 서버가 목표와 설정의 연결을 강제한다. dev-workflow 작업은 실행 중인 실행기를 유지한 채 별도의 기존 후보 작업 폴더에서 외부 검사·독립 검토·push CI를 거친다. 실행기 자동 반영이나 병합은 추가하지 않는다. [대상 선택과 자체 개발 경계](docs/08-goal-development-console.md)를 참고한다.
+
+## 목표 안전 중지 — 2026-12-15
+
+목표 콘솔에 실행 식별자에 묶인 협력적 중지를 추가했다. 다음 명령·수정·게시의 시작을 막고 최상위·관리 그룹의 종료를 확인한 뒤 중지 완료로 표시한다. 이미 허용한 명령은 원래 마감 안에서 끝날 수 있다. 근거가 없으면 중지 중으로 유지하며 변경·완료된 게시를 보존한다. 재시작은 재실행·한도 갱신이 아니며 이후 작업은 새 연결 계약과 승인이 필요하다. [중지 프로토콜과 검증 한계](docs/08-goal-development-console.md)를 참고한다.

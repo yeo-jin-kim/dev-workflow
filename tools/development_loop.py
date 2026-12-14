@@ -38,9 +38,12 @@ def save(path, value):
 
 
 def execute(argv, root, log, timeout, prompt=None):
+    import work_cancellation as cancel
+    cancel.check()
     shared_group = os.environ.get('DEV_WORKFLOW_GROUP_BOUNDARY') == str(os.getpgrp())
+    if shared_group:cancel.require_owned_group()
     with log.open('w') as out:
-        proc = subprocess.Popen(argv, cwd=root, stdin=subprocess.PIPE if prompt else subprocess.DEVNULL,
+        proc, cancellation_receipt = cancel.start(argv, cwd=root, stdin=subprocess.PIPE if prompt else subprocess.DEVNULL,
                                 stdout=out, stderr=subprocess.STDOUT, text=True, start_new_session=not shared_group)
         try:
             proc.communicate(prompt, timeout=timeout)
@@ -59,6 +62,7 @@ def execute(argv, root, log, timeout, prompt=None):
                 os.killpg(proc.pid, signal.SIGKILL)
                 proc.wait()
             raise
+        finally:cancel.finished(cancellation_receipt,proc)
     return proc.returncode
 
 
