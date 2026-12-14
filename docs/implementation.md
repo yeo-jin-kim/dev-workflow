@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+2026-12-15 · [W4/W5 M0](09-w4-w5-baseline.md) records separate main and feature baselines, test limits and draft contracts. Human Review pending. No runtime change.
+
 > Current W1 status: the bounded recovery pilot reached `ready_for_merge_approval` at CoRA `81b1e21`: actual worker, checks, Chrome, independent review, automatic commit/push, exact-head push CI and report all passed. The original 3600-second/five-cycle grant consumed two cycles. Frozen W1 evaluation passed 18/18 and independent milestone review passed all 12 criteria; no PR or merge.
 
 > Historical status before the 60-minute trial: implementation candidate; the owner-authorized additional 30-minute/three-cycle trial also stopped incomplete. All three candidates passed 31 focused, 21 quality, 484 full tests and real Chrome/frozen F1 validation, but independent review rejected documentation provenance. Six actual cycles are preserved in total. W01/W17 remain incomplete; no PR or target merge. Earlier entries below are historical.
@@ -1161,6 +1163,8 @@ Review readability update: body text uses 1.8 line spacing, wider paragraph/card
 # 한국어 번역
 
 # 컨트롤러 분리 구현 기록
+
+2026-12-15 · [W4/W5 M0](09-w4-w5-baseline.md)에 main과 기능 브랜치별 기준, 테스트 한계 및 계약 초안을 기록했다. Human Review 대기 중이며 실행 동작 변경은 없다.
 
 > 현재 W1 상태: 제한된 복구 파일럿은 CoRA `81b1e21`에서 `ready_for_merge_approval`에 도달했다.
 > 실제 작업자·검사·Chrome·독립 검토·자동 commit/push·정확한 HEAD의 push CI·보고서가 모두 통과했다.

@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[W4/W5 architecture baseline and draft contracts](docs/09-w4-w5-baseline.md) · Planning only. Multi-project mobile delivery and parallel execution remain unapproved for execution.
+
 Independent local development orchestration. Target repositories do not import
 or depend on this repository. Python 3.9+ on macOS/Linux; standard library only.
 
@@ -605,6 +607,8 @@ Review readability update: body text uses 1.8 line spacing, wider paragraph/card
 # 한국어 번역
 
 # dev-workflow
+
+[W4/W5 아키텍처 기준 및 계약 초안](docs/09-w4-w5-baseline.md) · 계획 단계다. 다중 프로젝트 모바일 전달 및 병렬 실행은 아직 실행 승인을 받지 않았다.
 
 독립적인 로컬 개발 실행 제어 저장소다. 대상 프로젝트는 이 저장소를 가져오거나
 의존하지 않는다. macOS/Linux의 Python 3.9+와 표준 라이브러리만 사용한다.
