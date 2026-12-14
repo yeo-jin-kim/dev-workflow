@@ -40,7 +40,14 @@ def registered_projects(single=None,registry=None):
     elif single:paths={'default':str(single)};default='default'
     else:return {},None
     if default not in paths or any(not re.fullmatch('[a-z0-9][a-z0-9_-]{0,39}',key) for key in paths):raise ValueError('Registered project identifiers required')
-    projects={key:Console(path) for key,path in paths.items()}
+    from project_registration import Prepared
+    projects = {}
+    for key, path in paths.items():
+        source = control_file(str(path), 'projects')
+        if re.fullmatch(r'registration-[0-9a-f]{64}\.json', source.name):
+            projects[key] = Prepared(key, source)
+        else:
+            projects[key] = Console(source)
     roots=[app.target for app in projects.values()]
     if len(set(roots))!=len(roots) or any(a in b.parents for a in roots for b in roots if a!=b) or len({app.path for app in projects.values()})!=len(projects):raise ValueError('Projects must use distinct profiles and targets')
     return projects,default
@@ -88,7 +95,7 @@ class Console:
             previous=event['hash'];events.append(event)
         if previous!=s['event_head'] or len(list((folder/'history').glob('*.json')))!=s['event_count']:raise ValueError('History truncated or appended outside journal')
         if s['state_hash']!=jobs.sha({k:v for k,v in s.items() if k!='state_hash'}):raise ValueError('Goal state integrity failed')
-        if s['profile_path']!=str(self.path):raise ValueError('Goal belongs to a different registered project')
+        if s['profile_path']!=str(self.path) or s.get('project_target',str(self.target))!=str(self.target):raise ValueError('Goal belongs to a different registered project')
         return folder,s,events
     def record(self,folder,s,kind,data):
         from bounded_clock import watermark_lock
@@ -111,7 +118,7 @@ class Console:
                 return self.view(key)
             self.available()
             folder.mkdir(mode=0o700);(folder/'history').mkdir()
-            s={'id':key,'profile_path':str(self.path),'request':dict(data),'goal':goal,'phase':'draft','revision':0,'directions':copy.deepcopy(parent['directions']) if parent else [],'parent_id':parent['goal_id'] if parent else None,'created_at':time.time()}
+            s={'id':key,'profile_path':str(self.path),'project_target':str(self.target),'request':dict(data),'goal':goal,'phase':'draft','revision':0,'directions':copy.deepcopy(parent['directions']) if parent else [],'parent_id':parent['goal_id'] if parent else None,'created_at':time.time()}
             self.record(folder,s,'goal_created',{'goal':goal,'seconds':data['seconds'],'cycles':data['cycles']})
             if parent:self.record(folder,s,'followup_of',{'goal_id':parent['goal_id'],'inherited_owner_directions':parent['directions'],'new_approval_required':True})
             try:return self.queue(key,'plan',{},initial=True)

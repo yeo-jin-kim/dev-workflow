@@ -67,7 +67,9 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
     folder=h.private(folder);folder.mkdir(parents=True,exist_ok=True,mode=0o700)
     queue=h.private(queue or h.ROOT/'.local/quality-requests');token=secrets.token_urlsafe(32)
     from development_console import registered_projects
+    from project_registration import owns_work_item
     projects,default_project=registered_projects(goals_profile,goals_registry)
+    has_prepared = any(not app.cfg['enabled'] for app in projects.values())
     if projects:
         goals=projects[default_project]
         access_file=goals.root/('access-'+hashlib.sha256(str(goals.path).encode()).hexdigest()+'.json')
@@ -91,6 +93,17 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
             if (supplied and supplied!=origin) or (post and supplied!=origin):raise PermissionError('Same-origin request required.')
             if self.path.startswith('/api/') and self.path!='/api/session' and not hmac.compare_digest(self.headers.get('X-Review-Token',''),token):raise PermissionError('Session expired; refresh the page.')
             route=urlsplit(self.path).path
+            self.review_scope = None
+            # The legacy operator aggregate is privileged on registration-aware servers.
+            if has_prepared and route.startswith('/api/') and route != '/api/session':
+                if not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):
+                    raise PermissionError('Open the private operator console first')
+            if 'X-Goal-Project' in self.headers and not route.startswith('/api/goal'):
+                if not goals or not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):
+                    raise PermissionError('Operator access required')
+                _, self.review_scope = self.selected_project()
+                if route != '/api/items' and not route.startswith('/api/items/'):
+                    raise PermissionError('Project scope only supports work item review')
             if goals and (route in {'/api/goal-project','/api/goal-projects'} or route=='/api/goals' or route.startswith('/api/goals/')):
                 if not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):raise PermissionError('Operator access required; open the private startup link / 비공개 콘솔 실행 링크로 접속하세요')
         def selected_project(self):
@@ -107,10 +120,18 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                 if route=='/api/goal-project':
                     if not projects:self.send(200,{'enabled':False,'name':'','max_seconds':0,'max_cycles':0});return
                     key,app=self.selected_project()
+                    if not app.cfg['enabled']:
+                        self.send(200,{'enabled':False,'id':key,'name':app.cfg['name'],
+                                       'description':app.cfg['description'],'max_seconds':0,'max_cycles':0,
+                                       'blockers':app.policy['activation_blockers']})
+                        return
                     self.send(200,{'enabled':True,'id':key,'name':app.cfg.get('name',key),'description':app.cfg.get('description',''),'max_seconds':app.cfg['max_seconds'],'max_cycles':app.cfg['max_cycles']});return
                 if route=='/api/goals' or route.startswith('/api/goals/'):
                     if not goals:raise ValueError('Goal console project is not configured / 프로젝트 설정이 필요합니다')
-                    key,app=self.selected_project();self.send(200,app.listing() if route=='/api/goals' else dict(app.view(route.removeprefix('/api/goals/')),project_id=key));return
+                    key,app=self.selected_project()
+                    if not app.cfg['enabled'] and route!='/api/goals':
+                        raise PermissionError('Registration only')
+                    self.send(200,app.listing() if route=='/api/goals' else dict(app.view(route.removeprefix('/api/goals/')),project_id=key));return
                 if route=='/api/session':self.send(200,{'token':token});return
                 if route=='/api/operations':
                     import workflow_health
@@ -119,16 +140,18 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                     notifications=h.ROOT/'.local/notifications'
                     self.send(200,sorted([h.read(p) for p in notifications.glob('*.json') if re.fullmatch('[a-f0-9]{64}',p.stem)],key=lambda v:v['at'],reverse=True)[:100]);return
                 packets=[]
-                for p in folder.glob('*.json'):
+                for p in (() if self.review_scope else folder.glob('*.json')):
                     if not re.fullmatch('[a-f0-9]{64}',p.stem):continue
                     try:packets.append(item(folder,p.stem))
                     except (ValueError,OSError,KeyError) as error:packets.append({'id':p.stem,'query':'Evidence needs revalidation / 검증 자료 재확인 필요','reason':str(error),'status':'decision_required','canRetest':False})
-                entries=packets+[v for v in queued_items(queue) if v['id'] not in {p['id'] for p in packets}]
+                entries=[] if self.review_scope else packets+[v for v in queued_items(queue) if v['id'] not in {p['id'] for p in packets}]
                 import workflow_jobs as jobs
                 work=jobs.ROOT/'.local/work-items'
                 if work.exists():
                     for directory in work.iterdir():
                         if not directory.is_dir() or not re.fullmatch('[a-f0-9]{64}',directory.name):continue
+                        if self.review_scope and not owns_work_item(self.review_scope,directory.name):
+                            continue
                         try:
                             value=jobs.status(directory.name)
                             value.update(kind='work_item',query=value['summary'])
@@ -160,6 +183,8 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                     if not 0<size<=131072:raise ValueError('Invalid request size')
                     data=json.loads(self.rfile.read(size))
                     key,app=self.selected_project()
+                    if not app.cfg['enabled']:
+                        raise PermissionError('Registration only')
                     if self.path=='/api/goals':value=app.create(data)
                     elif len(parts)==5 and parts[4]=='revise':value=app.queue(parts[3],'plan',data)
                     elif len(parts)==5 and parts[4]=='approve':value=app.approve(parts[3],data)
@@ -171,10 +196,12 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<=32768:raise ValueError('Invalid request size.')
                 data=json.loads(self.rfile.read(size));path=folder/(parts[3]+'.json')
+                if self.review_scope and (parts[4]!='retest' or not owns_work_item(self.review_scope,parts[3])):
+                    raise PermissionError('Work item outside registered project')
                 if parts[4]=='retest':
                     import workflow_jobs as jobs
                     if not isinstance(data.get('binding'),dict) or not data['binding'].get('source_sha'):raise ValueError('Exact displayed revision binding required; refresh')
-                    value=jobs.retest(parts[3],data.get('decision'),data.get('reason'),data['binding']) if (jobs.ROOT/'.local/work-items'/parts[3]).is_dir() else h.retest(path,data.get('decision'),data.get('reason'),data['binding'])
+                    value=jobs.retest(parts[3],data.get('decision'),data.get('reason'),data['binding']) if self.review_scope or (jobs.ROOT/'.local/work-items'/parts[3]).is_dir() else h.retest(path,data.get('decision'),data.get('reason'),data['binding'])
                 else:
                     required,forbidden=data.get('required',[]),data.get('forbidden',[])
                     if not all(isinstance(v,list) and all(isinstance(x,str) for x in v) for v in (required,forbidden)):raise ValueError('Claim arrays required.')

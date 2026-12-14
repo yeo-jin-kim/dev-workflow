@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "project": "walking-story",
+  "stage": "registration_only",
+  "execution_authorized": false,
+  "merge_authorized": false,
+  "deployment_authorized": false,
+  "documentation": ["english_then_korean", "instruction_log", "linked_design_changes", "affected_technical_references", "synthetic_records"],
+  "required_validation": ["typecheck", "test", "lint", "native_build", "ios_simulator_ui"],
+  "device_required_for": ["foundation_models_generation", "hardware_audio", "sensor_behavior"],
+  "review": ["independent_review", "exact_head_push_ci", "revision_bound_human_review"],
+  "activation_blockers": ["mobile_adapter", "protected_ui_validator", "push_ci_policy", "review_guide", "separate_task_approval"]
+}

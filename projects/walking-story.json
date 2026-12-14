@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "walking-story",
+  "name": "Walking Story",
+  "enabled": false,
+  "description": "Registration only. Mobile validation and push CI pending. / 등록 전용. 모바일 검증과 push CI 준비 중.",
+  "contract": "contracts/walking-story/registration.json",
+  "delivery": {
+    "mode": "branch_report",
+    "repository": "yeo-jin-kim/walking-story",
+    "remote": "origin",
+    "base": "main",
+    "required_gates": []
+  },
+  "allowed_prefixes": ["mobile/src/", "mobile/tests/", "docs/"],
+  "environment": {
+    "cwd": "mobile",
+    "package": "walking-story",
+    "tools": ["node", "npm", "xcodebuild", "xcrun"],
+    "scripts": ["typecheck", "test", "lint"]
+  },
+  "documentation": ["AGENTS.md", "mobile/AGENTS.md", "docs/design-and-implementation.md", "docs/user-instruction-log.md", "docs/device-validation.md"],
+  "protected_files": ["mobile/package.json", "mobile/package-lock.json", "mobile/scripts/patch-expo-jsi.cjs"]
+}
