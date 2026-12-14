@@ -129,6 +129,18 @@ class Registration(unittest.TestCase):
         self.assertFalse(apps['walking-story'].cfg['enabled'])
         with self.assertRaises(ValueError):
             reg.register(self.profile,self.target,result['registry'])
+        self.package.write_text('in progress')
+        apps, default = console.registered_projects(registry=result['registry'])
+        self.assertEqual(default, 'existing')
+        self.assertTrue(apps[default].cfg['enabled'])
+        self.assertTrue(apps['walking-story'].stale)
+        self.assertFalse(apps['walking-story'].cfg['enabled'])
+        self.assertIn('checkout_drift', apps['walking-story'].policy['activation_blockers'])
+        with self.assertRaises(ValueError):
+            self.register()
+        self.profile.write_text(json.dumps(dict(reg.read(self.profile), name='other')))
+        with self.assertRaises(ValueError):
+            console.registered_projects(registry=result['registry'])
 
     def test_disabled_http_rejects_goals_and_review(self):
         registry = self.register()['registry']

@@ -30,7 +30,7 @@ def inside(root, name):
     return path
 
 
-def inspect_project(profile, target):
+def inspect_project(profile, target, *, registered_head=None):
     profile = control_file(str(profile), 'projects')
     cfg = read(profile)
     slug = cfg['id']
@@ -61,10 +61,13 @@ def inspect_project(profile, target):
         if git(root, 'remote', 'get-url', *options, '--all', remote) not in allowed:
             raise ValueError('Unexpected remote identity')
     head = git(root, 'rev-parse', 'HEAD')
-    if (git(root, 'branch', '--show-current') != base or
+    stale = (registered_head is not None and registered_head != head)
+    if (stale or git(root, 'branch', '--show-current') != base or
             git(root, 'rev-parse', 'refs/remotes/' + remote + '/' + base) != head or
             git(root, 'status', '--porcelain', '--untracked-files=normal')):
-        raise ValueError('Clean checkout matching cached remote base required')
+        if registered_head is None:
+            raise ValueError('Clean checkout matching cached remote base required')
+        stale = True
     env = cfg['environment']
     cwd = inside(root, env['cwd'])
     for prefix in cfg['allowed_prefixes']:
@@ -73,6 +76,19 @@ def inspect_project(profile, target):
     if (not cfg['documentation'] or not cfg['allowed_prefixes'] or not env['scripts']
             or not set(env['scripts']).issubset(policy['required_validation'])):
         raise ValueError('Scope, documentation and checks required')
+    if stale:
+        # Only a previously validated binding may be displayed. Never inspect
+        # unfinished package contents or treat this as a fresh registration.
+        if not re.fullmatch('[0-9a-f]{40}', registered_head):
+            raise ValueError('Invalid registered revision')
+        hashes = {}
+        for name in inputs:
+            inside(root, name)
+            data = subprocess.check_output(
+                ['git', '-C', str(root), 'cat-file', 'blob', registered_head + ':' + name],
+                timeout=20)
+            hashes[name] = hashlib.sha256(data).hexdigest()
+        return cfg, policy, binding_for(profile, root, registered_head, cfg, policy, hashes), True
     for name in inputs:
         if not inside(root, name).is_file() or git(root, 'ls-files', '--', name) != name:
             raise ValueError('Missing tracked input: ' + name)
@@ -84,8 +100,12 @@ def inspect_project(profile, target):
     hashes = {name: hashlib.sha256(inside(root, name).read_bytes()).hexdigest() for name in inputs}
     if head != git(root, 'rev-parse', 'HEAD'):
         raise ValueError('Checkout changed during inspection')
-    return cfg, policy, {'profile': str(profile.relative_to(jobs.ROOT)), 'project': slug,
-                         'target': str(root), 'head': head, 'policy_digest': jobs.sha([cfg, policy, hashes])}
+    return cfg, policy, binding_for(profile, root, head, cfg, policy, hashes), False
+
+
+def binding_for(profile, root, head, cfg, policy, hashes):
+    return {'profile': str(profile.relative_to(jobs.ROOT)), 'project': cfg['id'],
+            'target': str(root), 'head': head, 'policy_digest': jobs.sha([cfg, policy, hashes])}
 
 
 class Prepared:
@@ -95,9 +115,15 @@ class Prepared:
         if self.path != jobs.ROOT / 'projects/.local' / self.path.name:
             raise ValueError('Private project registration required')
         binding = read(self.path)
-        self.cfg, self.policy, current = inspect_project(binding['profile'], binding['target'])
-        if binding != current or slug != current['project'] or self.path != binding_path(current):
+        if self.path != binding_path(binding):
+            raise ValueError('Invalid binding digest')
+        self.cfg, self.policy, current, self.stale = inspect_project(
+            binding['profile'], binding['target'], registered_head=binding['head'])
+        if binding != current or slug != current['project']:
             raise ValueError('Stale or renamed registration')
+        if self.stale:
+            self.cfg = dict(self.cfg, description='Checkout changed. Prepare again before use. / 작업 폴더 변경으로 재점검이 필요합니다.')
+            self.policy = dict(self.policy, activation_blockers=['checkout_drift'] + self.policy['activation_blockers'])
         self.target = Path(current['target'])
         self.root = jobs.private(jobs.ROOT / '.local/development-console')
         self.root.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -122,7 +148,7 @@ def persist(path, value):
 
 def register(profile, target, registry=None):
     from development_console import registered_projects
-    cfg, policy, binding = inspect_project(profile, target)
+    cfg, policy, binding, _ = inspect_project(profile, target)
     slug = binding['project']
     spec = {'schema_version': 1, 'default': slug, 'projects': {}}
     if registry:
@@ -143,7 +169,9 @@ def register(profile, target, registry=None):
     spec['projects'][slug] = str(path.relative_to(jobs.ROOT))
     out = path.parent / ('registry-' + jobs.sha(spec) + '.json')
     persist(out, spec)
-    registered_projects(registry=out)
+    prepared, _ = registered_projects(registry=out)
+    if prepared[slug].stale:
+        raise ValueError('Checkout changed during registration')
     return {'registry': str(out.relative_to(jobs.ROOT)), 'project': slug, 'head': binding['head'],
             'enabled': False, 'remote_verified_online': False, 'blockers': policy['activation_blockers'],
             'missing_tools': [k for k in cfg['environment']['tools'] if not shutil.which(k)]}

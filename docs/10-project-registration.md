@@ -13,7 +13,7 @@ python3 tools/project_registration.py --profile projects/walking-story.json --ta
 
 For a combined registry append `--registry projects/.local/console-registry.json` using an existing operator registry in this controller. Keep the original file. The command returns a new private registry path for the existing handoff server's `--goals-registry` option. Registration itself starts no server. The standalone form needs no CoRA checkout, credentials or dependency installation. Combined registration preserves the original default, rejects duplicate or overlapping targets and retains the 8-profile ceiling.
 
-The working tree must be clean at main and match the cached origin/main. The command checks fetch and push URL identity locally. It never fetches or establishes remote freshness. It checks tracked guides, protected input hashes, mobile/package.json and npm script names. Executable discovery checks PATH only. Missing tools are reported. No npm script, native build, Worker or publication runs. Changing the checkout revision or profile requires fresh preparation from the original registry. A stale registration blocks loading the generated registry. The original registry remains usable.
+The working tree must be clean at main and match the cached origin/main. The command checks fetch and push URL identity locally. It never fetches or establishes remote freshness. It checks tracked guides, protected input hashes, mobile/package.json and npm script names. Executable discovery checks PATH only. Missing tools are reported. No npm script, native build, Worker or publication runs. Changing the checkout revision or profile requires fresh preparation from the original registry. On reload a dirty checkout or a new revision leaves the prepared entry disabled with checkout_drift. The controller checks its original inputs against the pinned Git blobs. Missing proof, policy changes, unsafe paths or a wrong remote still block the generated registry. The original registry remains usable.
 
 ## Boundaries
 
@@ -44,7 +44,7 @@ python3 tools/project_registration.py --profile projects/walking-story.json --ta
 
 결합 등록은 이 컨트롤러의 기존 운영자 등록 파일을 사용해 `--registry projects/.local/console-registry.json`을 덧붙인다. 원본 파일은 유지한다. 명령은 기존 인계 서버의 `--goals-registry` 옵션에 사용할 새 비공개 등록 파일 경로를 반환한다. 등록 자체는 서버를 시작하지 않는다. 단독 등록에는 CoRA 작업 폴더나 인증 정보, 의존성 설치가 필요 없다. 결합 등록은 기존 기본값을 유지하고 중복·중첩 대상을 거부하며 프로필 상한 8개를 유지한다.
 
-작업 폴더는 main에서 깨끗해야 하며 캐시된 origin/main과 일치해야 한다. 명령은 로컬에서 가져오기와 게시 URL의 저장소 식별자를 확인한다. 원격을 가져오지 않으며 최신 상태를 보증하지 않는다. 추적되는 안내 문서, 보호 입력 해시, mobile/package.json과 npm 스크립트 이름을 검사한다. 실행 파일 탐색은 PATH만 확인하며 누락 도구를 보고한다. npm 스크립트·네이티브 빌드·Worker·게시는 실행하지 않는다. 작업 폴더 버전이나 프로필이 변경되면 원본 등록 파일에서 다시 준비한다. 오래된 등록은 생성된 등록 파일 로드를 차단한다. 원본 등록 파일은 계속 사용할 수 있다.
+작업 폴더는 main에서 깨끗해야 하며 캐시된 origin/main과 일치해야 한다. 명령은 로컬에서 가져오기와 게시 URL의 저장소 식별자를 확인한다. 원격을 가져오지 않으며 최신 상태를 보증하지 않는다. 추적되는 안내 문서, 보호 입력 해시, mobile/package.json과 npm 스크립트 이름을 검사한다. 실행 파일 탐색은 PATH만 확인하며 누락 도구를 보고한다. npm 스크립트·네이티브 빌드·Worker·게시는 실행하지 않는다. 작업 폴더 버전이나 프로필이 변경되면 원본 등록 파일에서 다시 준비한다. 재로드할 때 미커밋 변경이나 새 버전이 있으면 준비 항목을 checkout_drift 상태로 비활성화한다. 컨트롤러는 고정된 Git 블롭으로 기존 입력을 확인한다. 근거 누락·정책 변경·위험한 경로·잘못된 원격은 여전히 생성된 등록 파일 로드를 차단한다. 원본 등록 파일은 계속 사용할 수 있다.
 
 ## 경계
 
