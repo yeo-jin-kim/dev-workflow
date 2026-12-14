@@ -13,7 +13,7 @@ def category(item):
                 and (note.get('candidate_digest') if item.get('kind') == 'work_item' else note.get('candidate_digest', report.get('reviewed_digest'))) == report.get('reviewed_digest')):
             return 'reviewed'
         return 'review'
-    if item.get('status') in {'queued', 'running', 'delivering', 'quality_improving', 'review_resuming', 'dispatched', 'prepared', 'preflight', 'implementing', 'checking', 'browser_verifying', 'reviewing', 'publication_reviewing', 'publishing', 'candidate_ci', 'remote_checking', 'reporting', 'revalidating', 'replaying'}:
+    if item.get('status') in {'queued', 'running', 'delivering', 'quality_improving', 'review_resuming', 'dispatched', 'prepared', 'preflight', 'implementing', 'checking', 'browser_verifying', 'simulator_verifying', 'reviewing', 'publication_reviewing', 'publishing', 'candidate_ci', 'remote_checking', 'reporting', 'revalidating', 'replaying'}:
         return 'running'
     return 'records'
 
@@ -85,7 +85,8 @@ def present(item):
         gates.append({'name': 'Check / 검사 %d' % (index + 1), 'status': 'passed' if code == 0 else 'missing' if code is None else 'failed', 'detail': ' '.join(check.get('argv') or [])})
     if not latest.get('checks'):
         gates.append({'name': 'Contract checks / 계약 검사', 'status': 'missing'})
-    for name, value, passed in [('Browser / 브라우저', latest.get('browser', {}).get('status') if latest.get('browser') else None, 'PASS'),
+    key, label = ('ios_simulator','iOS Simulator / iOS 시뮬레이터') if 'ios_simulator' in latest else ('browser','Browser / 브라우저')
+    for name, value, passed in [(label, (latest.get(key) or {}).get('status'), 'PASS'),
                                 ('Independent review / 독립 검토', (report.get('review') or {}).get('verdict'), 'pass'),
                                 ('CI', (report.get('ci') or {}).get('status'), 'success')]:
         gates.append({'name': name, 'status': 'missing' if value is None else 'passed' if value == passed else 'failed', 'detail': value})

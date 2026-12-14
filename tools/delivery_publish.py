@@ -55,7 +55,7 @@ Their values are preserved verbatim; they are not a newly translated or revised 
 
 The owner must authorize merging the exact source revision into the recorded target.
 Revalidate if either revision moves. This report does not authorize a merge.
-There is no monetary meter or OS-level isolation claim. Browser harness coverage
+There is no monetary meter or OS-level isolation claim. Validation coverage
 is project-defined, not a complete UI audit. No PR or automatic target merge is created.
 """.format(**values)
     korean = """<!-- document-language: ko -->
@@ -89,7 +89,7 @@ Push CI: {ci}
 
 기록된 대상에 정확한 소스 버전을 병합하려면 사용자 승인이 필요하다.
 어느 버전이든 이동하면 재검증한다. 이 보고서가 병합을 승인하지는 않는다.
-금액 계측이나 운영체제 수준 격리를 주장하지 않는다. 브라우저 하네스 검증 범위는
+금액 계측이나 운영체제 수준 격리를 주장하지 않는다. 검증 범위는
 프로젝트가 정의하며 전체 UI 감사가 아니다. PR이나 자동 대상 병합은 만들지 않는다.
 """.format(**values)
     return english + '\n---\n\n' + korean
@@ -303,6 +303,8 @@ class Publisher:
                     'message': message, 'head': head, 'base': base,
                     'contents': manifest(self.root)['digest'], 'ci': ci,
                     'review': state.get('last_review')}
+        if state.get('mobile_proof') and status == 'ready_for_merge_approval':
+            identity['mobile_proof'] = state['mobile_proof']
         report_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
         folder = Path(state['state_dir']) / 'reports'
         folder.mkdir(exist_ok=True)
@@ -316,6 +318,12 @@ class Publisher:
             for attempt in state.get('attempts', []):
                 evidence = Path(attempt['folder'])
                 checks = [json.loads(p.read_text()) for p in sorted(evidence.glob('check-*-execution.json'))]
+                mobile = evidence / 'validation.json'
+                if state.get('mobile_project'):
+                    verification.append({'cycle':attempt['cycle'],'checks':checks,
+                        'ios_simulator':json.loads(mobile.read_text()) if mobile.exists() else None,
+                        'evidence_directory':str(evidence)})
+                    continue
                 browser = evidence / 'browser-result.json'
                 verification.append({'cycle': attempt['cycle'], 'checks': checks,
                                      'browser': json.loads(browser.read_text()) if browser.exists() else None,
@@ -334,7 +342,7 @@ class Publisher:
                       'format_resolution': state.get('format_resolution'), 'findings': state.get('handoff'),
                       'environment_binding': state.get('environment_binding'),
                       'proposed_action': 'Owner may authorize merging the exact source revision into the recorded target only after all gates pass; revalidate if either moves.',
-                      'limits': ['No monetary meter or OS-level isolation claim.', 'Browser harness coverage is project-defined, not a complete UI audit.',
+                      'limits': ['No monetary meter or OS-level isolation claim.', 'Validation coverage is project-defined, not a complete UI audit.',
                                  'No PR created; no automatic target merge.'], 'created_at': time.time()}
             # Complete JSON is atomically written once. A crash before state/MD
             # persistence is recovered using the deterministic identity above.

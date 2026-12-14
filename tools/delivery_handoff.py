@@ -91,10 +91,11 @@ def validate_report(path, report):
     if not required or len(report['ci'].get('gates',[]))!=len(required) or any(not any(g.get('gate')==gate and g.get('passed') is True for g in report['ci']['gates']) for gate in required):raise ValueError('Configured CI gates are missing.')
     actual_criteria={c['id'] for c in report['review']['criteria'] if c.get('passed') is True}
     if any(c['id'] not in actual_criteria for c in contract.get('criteria',[])):raise ValueError('Configured review criteria are missing.')
-    if cfg.get('browser'):
-        from approved_queue import verify_browser
-        verify_browser(attempt,cfg['browser'],report['reviewed_digest'],last.get('browser'))
-        proof.extend(p for p in attempt.glob('browser*') if p.is_file())
+    if 'browser' in cfg or 'validation' in cfg or 'mobile_project' in state:
+        if report['identity'].get('mobile_proof') != state.get('mobile_proof'):
+            raise ValueError('Report mobile proof changed')
+        import validation
+        proof.extend(validation.verify(cfg, attempt, report['reviewed_digest'], last, state))
     proof.extend([project,contract_path])
     return proof
 

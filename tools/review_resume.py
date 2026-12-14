@@ -94,9 +94,10 @@ def parent_inputs(key):
                 or i>=len(contract['checks']) or check.get('cwd') != str(target)
                 or check.get('argv') != __import__('delivery_loop').expanded(contract['checks'][i],target,attempt)):
             raise ValueError('Original passing checks do not match candidate/contract')
-    if cfg.get('browser'):
-        from approved_queue import verify_browser
-        verify_browser(attempt, cfg['browser'], digest, jobs.read(attempt / 'browser-result.json'))
+    import validation
+    kind = validation.adapter(cfg).name
+    filename = 'validation.json' if kind == validation.IOS else 'browser-result.json'
+    validation.verify(cfg, attempt, digest, {kind:jobs.read(attempt / filename)}, old)
     if cfg.get('environment_commands') or old.get('environment_binding',{}).get('dependency_probes'):
         raise ValueError('Dependency probes require fresh validation; review-only recovery unavailable')
     if old.get('environment_binding', {}).get('inherited') != verification_environment(watchdog):
@@ -289,6 +290,8 @@ def _execute(key):
                            'seconds': state['deadline'] - state['created_at'],
                            'cycles': old['budget']['cycles'], 'max_cycles': old['budget']['cycles']},
                    review_recovery={'parent': state['parent'], 'original_budget': state['original_budget'], 'repair_cycles': 0})
+    if 'validation' in cfg:
+        d.state['mobile_origin'] = {'attempt':state['original_attempt'], 'run_id':old['run_id']}
     d.persist()
     def guard():
         load(key)

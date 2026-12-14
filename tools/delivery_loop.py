@@ -228,6 +228,21 @@ class Delivery:
         self.guard()
         self.budget.remaining(reserve=120)
         self.publisher.preflight()
+        import validation
+        try:
+            selected = validation.adapter(self.project)
+            selected.preflight(self)
+        except ValueError as error:
+            raise Halt('capability_blocked', str(error)) from error
+        if selected.name == validation.IOS:
+            self.state['mobile_project'] = self.project['id']
+            self.persist()
+        self.environment_probes(revalidate=True)
+        if self.recorder.command([self.codex, '--version'], 'worker-capability', cap=20):
+            raise Halt('capability_blocked', 'Codex CLI unavailable.')
+        self.publisher.scope()
+
+    def browser_preflight(self):
         browser = self.project.get('browser')
         if not browser:
             raise Halt('capability_blocked', 'A real browser adapter configuration is required before worker execution.')
@@ -237,10 +252,6 @@ class Delivery:
         result = browser_run(self.recorder, browser['executable'], probe, 'probe')
         if result.get('status') != 'PASS' or 'HeadlessChrome' not in result.get('userAgent', ''):
             raise Halt('capability_blocked', 'Actual Chrome preflight did not execute JavaScript.')
-        self.environment_probes(revalidate=True)
-        if self.recorder.command([self.codex, '--version'], 'worker-capability', cap=20):
-            raise Halt('capability_blocked', 'Codex CLI unavailable.')
-        self.publisher.scope()
 
     def environment_probes(self, *, revalidate=False):
         probes = []
@@ -318,11 +329,14 @@ class Delivery:
     def failure_feedback(self, kind, message):
         folder = self.recorder.folder
         return {kind: message, 'log_directory': str(folder),
-                'raw_outputs': [str(p) for p in sorted(folder.glob('*.log'))],
+                'raw_outputs': [str(p) for p in sorted([*folder.glob('*.log'), *folder.glob('mobile/*.log')])],
                 'execution_records': [str(p) for p in sorted(folder.glob('*-execution.json'))],
                 'project_observations': [str(p) for p in sorted((folder / 'browser').glob('*.json'))]}
 
     def checks_and_browser(self):
+        return self.checks_and_validate()
+
+    def checks_and_validate(self):
         self.checkpoint('checking')
         before = manifest(self.root)
         results = []
@@ -333,6 +347,10 @@ class Delivery:
             raise Halt('changes_requested', 'Target changed during verification; observations are stale.')
         if any(r['exit_code'] for r in results):
             return {'failed_checks': results}
+        import validation
+        return validation.adapter(self.project).execute(self, before)
+
+    def browser_verify(self, before):
         self.checkpoint('browser_verifying')
         cfg = self.project['browser']
         directory = self.recorder.folder / 'browser'
@@ -393,6 +411,8 @@ class Delivery:
         """Safety-reviewed WIP only; exact-head CI precedes semantic review."""
         self.checkpoint('publication_reviewing')
         before = manifest(self.root)['digest']
+        import validation
+        validation.validate_before_publication(self, before)
         paths = self.publisher.scope()
         result = self.recorder.folder / 'candidate-publication-safety.json'
         prompt = ('Independent read-only publication-safety audit ONLY. This candidate is NOT accepted. '
@@ -430,7 +450,7 @@ class Delivery:
                   'Documentation is authored before these checks. Require accurate behavior/progress/limits and clear '
                   'provenance, not a self-referential final source digest or current check outcome inside the checked '
                   'documents. Clearly labeled historical checks may remain historical; they never establish current '
-                  'acceptance. Verify this exact candidate using this attempt input manifests, checks and browser bindings; '
+                  'acceptance. Verify this exact candidate using this attempt input manifests, checks and mandatory project validation bindings; '
                   'the external final report binds current outcomes after review. Reject misleading claims that historical '
                   'results certify current source, missing documentation, or actual contradictions. Do not demand edits '
                   'solely to replace a clearly historical attempt number with the latest attempt number. '
@@ -486,6 +506,8 @@ class Delivery:
         return {}
 
     def publish_and_check(self):
+        import validation
+        validation.validate_before_publication(self, self.state['accepted_digest'])
         self.environment_probes()
         self.checkpoint('publishing')
         head = self.publisher.publish()
@@ -500,6 +522,7 @@ class Delivery:
             return {'stale_after_ci': 'Current source differs from accepted revision.'}
         if self.publisher.remote_head(self.project['delivery']['head']) != head or self.publisher.remote_head(self.project['delivery']['base']) != self.state['base_sha']:
             return {'remote_moved': 'Remote changed before owner handoff; revalidation required.'}
+        validation.validate_before_publication(self, self.state['accepted_digest'])
         self.checkpoint('reporting')
         self.publisher.report('ready_for_merge_approval', 'All current checks and independent review passed; owner merge authorization pending.', ci)
         self.checkpoint('ready_for_merge_approval')
@@ -558,6 +581,10 @@ class Delivery:
             feedback = self.state.get('feedback', {})
             if self.state.get('needs_revalidation'):
                 self.recorder_at(self.dir / ('revalidation-' + uuid.uuid4().hex[:12]))
+                if 'validation' in self.project:
+                    self.state['attempts'].append({'cycle':self.state['budget']['cycles'],
+                        'folder':str(self.recorder.folder),'origin':'revalidation'})
+                    self.persist()
                 feedback = self.checks_and_browser()
                 if not feedback:
                     feedback = self.publish_unaccepted_candidate()

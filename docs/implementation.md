@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+[M2.1](11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. Native execution and mobile CI remain unverified. Activation is disabled.
+
 2026-12-15 · [W4/W5 M0](09-w4-w5-baseline.md) records separate main and feature baselines, test limits and draft contracts. The owner accepted M0. [M1](10-project-registration.md) adds disabled registration and project-scoped review. Local registration and synthetic review passed. Network-bound tests require CI. No live pilot.
 
 > Current W1 status: the bounded recovery pilot reached `ready_for_merge_approval` at CoRA `81b1e21`: actual worker, checks, Chrome, independent review, automatic commit/push, exact-head push CI and report all passed. The original 3600-second/five-cycle grant consumed two cycles. Frozen W1 evaluation passed 18/18 and independent milestone review passed all 12 criteria; no PR or merge.
@@ -1191,6 +1193,8 @@ The goal console supports an operator-owned `--goals-registry` and a CoRA/dev-wo
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M2.1](11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 네이티브 실행과 모바일 CI는 미확인이다. 활성화는 보류한다.
 
 # 컨트롤러 분리 구현 기록
 

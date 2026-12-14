@@ -225,7 +225,10 @@ def verify_delivery(task, folder, grant):
     if (not verification or verification[-1].get('evidence_directory') != str(attempt)
             or verification[-1].get('checks') != [read(p) for p in checks]):
         raise ValueError('Report check receipts differ from raw execution evidence.')
-    verify_browser(attempt, cfg['browser'], digest, verification[-1].get('browser'))
+    if identity.get('mobile_proof') != state.get('mobile_proof'):
+        raise ValueError('Report mobile proof changed')
+    import validation
+    validation.verify(cfg, attempt, digest, verification[-1], state)
     target = Path(task['target'])
     if git(target, 'rev-parse', 'HEAD') != head or git(target, 'status', '--porcelain'):
         raise ValueError('Published checkout moved or is dirty.')
