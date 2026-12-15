@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+The [stage merge policy](../AGENTS.md) authorizes the maintainer to fast-forward verified, policy-preserving controller changes after local checks, independent review and exact-commit push CI. Verify main CI after each stage. Target merges and live operations retain separate approval requirements. This owner decision of 2026-12-15 changes maintenance instructions only. No worker permissions, execution budgets or acceptance gates changed.
+
 [Mac Local Runner](12-mac-local-runner.md) adds an opt-in handoff for one approved console goal. The original clocks and cycle cap apply through waiting and execution. Synthetic tests cover duplicate admission, stop and recovery. The example is disabled. Live service and pilot verification remain pending.
 
 [M2.2 preflight](11-validation-adapters.md) updates two reviewed package hashes for Walking Story main at `62e25c8`. The local Simulator tool probe passed. The delivery example remains disabled. No pilot, service or new allowance is authorized.
@@ -1205,6 +1207,8 @@ Validation: 361 tests passed in three fixed groups before final proof hardening.
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[단계별 병합 정책](../AGENTS.md)에 따라 유지보수 담당자는 기존 정책을 유지하는 컨트롤러 변경을 로컬 검사, 독립 검토와 해당 커밋의 푸시 CI 통과 후 fast-forward로 병합한다. 단계마다 main CI를 확인한다. 대상 저장소 병합과 실제 운영 작업은 별도 승인 요건을 유지한다. 2026-12-15 사용자 결정으로 유지보수 지침만 바뀌었다. 작업자 권한, 실행 한도와 수락 절차는 그대로다.
 
 [Mac Local Runner](12-mac-local-runner.md)는 승인된 콘솔 목표 하나를 선택적으로 상주 실행기에 인계한다. 대기와 실행에 원래 두 시계와 수정 횟수 한도를 적용한다. 합성 검사로 중복 인수, 중지와 복구를 검증한다. 예시는 비활성 상태다. 실제 서비스와 파일럿 검증은 보류한다.
 
