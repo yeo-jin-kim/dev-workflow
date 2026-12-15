@@ -1,4 +1,5 @@
 """Optional single-task admission at existing launch boundaries. No grant issuer."""
+from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import wraps
 import hashlib
@@ -12,6 +13,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 TRANSFER = 'DEV_WORKFLOW_STAGE_TRANSFER'
 _CURRENT = ContextVar('managed_stage', default=None)
+_PREVIEW = ContextVar('console_preview', default=None)
 _INTERNAL = {'watchdog', 'worker', 'review-worker', 'console-process', 'planner', 'agent', 'replay'}
 _CHILDREN = {
     'review_replay_gate.py': 'replay',
@@ -27,7 +29,7 @@ def _paths():
 
 
 def managed():
-    if _CURRENT.get() or TRANSFER in os.environ:
+    if _CURRENT.get() or _PREVIEW.get() or TRANSFER in os.environ:
         return True
     for path in _paths():
         try:
@@ -229,6 +231,40 @@ def preview(role, subject, *, nested=None, target=None, work=None):
             raise ValueError('Missing original binding')
         check_capacity(journal, ticket.binding, ticket.terms.record(ticket.binding))
         _window(journal, ticket.terms)
+    return ticket.seal
+
+
+@contextmanager
+def prepared_console(seal):
+    """Keep the preflight pin across the local approval and the final reserve."""
+    token = _PREVIEW.set(seal)
+    try:
+        yield
+    finally:
+        _PREVIEW.reset(token)
+
+
+def require_preview(seal):
+    if not seal or _PREVIEW.get() != seal:
+        raise ValueError('Original console admission required')
+
+
+def verify_unstarted(seal):
+    """Read-only cross-check. Never reserve, advance time or release on recovery."""
+    ticket = _Ticket()
+    if ticket.seal != seal or ticket.entry != 'console':
+        raise ValueError('Original console configuration required')
+    with ticket.root._locked() as journal:
+        if not journal.match(ticket.binding.record(ticket.incident)):
+            raise ValueError('Original console allocation missing')
+        receipts = {_digest(e['data']) for e in journal.events if e['kind'] == 'reservation'
+                    and e['data']['allocation'] == ticket.binding.allocation}
+        for event in journal.events:
+            data = event['data']
+            if event['kind'] == 'transfer' and (data['seal'] == seal or data['receipt'] in receipts):
+                raise ValueError('Conflicting console transfer evidence')
+            if event['kind'] == 'stage' and data['receipt'] in receipts and data['role'] != 'console':
+                raise ValueError('Conflicting console stage evidence')
 
 
 def route(role, identity, *, guard=None):
@@ -241,6 +277,8 @@ def route(role, identity, *, guard=None):
             from shared_reservation import reserve
             parent = _CURRENT.get()
             ticket = parent or _Ticket()
+            if _PREVIEW.get() is not None:
+                require_preview(ticket.seal)
             subject = identity(*args, **kwargs)
             if guard is not None:
                 ticket.local_guard = lambda: guard(*args, **kwargs)

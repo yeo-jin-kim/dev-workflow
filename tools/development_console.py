@@ -10,7 +10,7 @@ import human_review
 import work_cancellation as cancel
 
 STOPPING={'stop_requested','stopping'}
-ACTIVE={'planning','awaiting_resident','executing'}|STOPPING
+ACTIVE={'admitting','planning','awaiting_resident','executing'}|STOPPING
 _LAUNCHED={}
 
 def approval_remaining(folder,approval):
@@ -128,10 +128,100 @@ class Console:
         return [str(self.path),state['id'],operation,state['revision'],state['request'],
                 state['directions'],state.get('draft_hash'),include]
 
+    def _admission(self,state,operation,seal):
+        return dict(claim=state['claim'],scope=state['cancel_scope_hash'],operation=operation,
+                    seal=seal,subject=jobs.sha(self.dispatch_subject(state,operation)),
+                    authorization=jobs.sha(state['approval'] if operation=='run' else state['planning_budget']))
+
+    def _record_request(self,folder,state,kind,data,operation,seal):
+        state.pop('admission',None)
+        if seal:
+            state['phase']='admitting'
+            state['admission']=self._admission(state,operation,seal)
+            data['admission']=state['admission']
+        self.record(folder,state,kind,data)
+
+    def _pending(self,folder,state,events,bound):
+        # Launch is forbidden until a separate, durable admission event. A missing
+        # process receipt by itself can never establish that a process did not start.
+        admission=state['admission']
+        operation=bound['value']['operation']
+        kind={'plan':'planning_requested','run':'execution_approved'}[operation]
+        claim=state['claim']
+        if (state['phase']!='admitting' or bound['folder']!=folder or bound['value']['claim']!=claim
+                or admission!=self._admission(state,operation,admission['seal'])
+                or events[-1]['kind']!=kind or events[-1]['data'].get('admission')!=admission
+                or state.get('job_id') or state.get('resident') or claim in _LAUNCHED
+                or any(os.path.lexists(folder/(claim+suffix)) for suffix in
+                       ('.process.json','.processes'))):
+            raise ValueError('Conflicting admission evidence. Preserve for reconciliation.')
+        if operation=='run':
+            job,_=self.dispatch_request(state)
+            if os.path.lexists(jobs.location(job)) or os.path.lexists(jobs.allocation_path(job)):
+                raise ValueError('Conflicting work item evidence')
+        complete=folder/(claim+'.stop-complete.json')
+        if os.path.lexists(complete):
+            if complete.is_symlink() or not cancel.requested(bound):
+                raise ValueError('Unexpected stop evidence')
+            proof=read(complete)
+            if proof.get('scope_hash')!=bound['hash'] or proof.get('kind')!='not_started':
+                raise ValueError('Conflicting stop evidence')
+        return admission
+
+    def _close_admission(self,key,observed,reason):
+        # Caller owns intake.lock. Match the original claim again under the same
+        # cancellation and action locks used to cross the launch boundary.
+        bound=cancel.scope(observed['cancel_scope'],observed['cancel_scope_hash'])
+        with cancel.boundary(bound,allow_stop=True),lock(bound['folder']/'action.lock'):
+            folder,state,events=self.load(key)
+            if state['claim']!=observed['claim']:
+                return False
+            if state['phase']!='admitting':
+                return state['phase'] in (STOPPING|{'stopped'}) and cancel.requested(bound)
+            admission=self._pending(folder,state,events,bound)
+            shared.verify_unstarted(admission['seal'])
+            if cancel.requested(bound):
+                self._stop_pending(folder,state,bound)
+            else:
+                phase='decision_required' if admission['operation']=='run' else 'draft_failed'
+                state.update(phase=phase,reason=reason)
+                self.record(folder,state,'dispatch_not_started',dict(admission=admission,reason=reason))
+            return True
+
+    def _stop_pending(self,folder,state,bound):
+        complete=folder/(state['claim']+'.stop-complete.json')
+        if not complete.exists():
+            save(complete,dict(scope_hash=bound['hash'],kind='not_started',at=time.time()),exclusive=True)
+        state.update(phase='stop_requested',stop=read(bound['stop']))
+        self.record(folder,state,'stop_requested',state['stop'])
+
+    def _dispatch_request(self,key,operation,state):
+        if not state.get('admission'):
+            return self.launch(key,operation,state['claim'])
+        from shared_reservation import CapacityBusy
+        try:
+            with shared.prepared_console(state['admission']['seal']):
+                self.launch(key,operation,state['claim'])
+        except (Exception,cancel.Cancelled) as error:
+            reason=('Shared capacity occupied. No process started. / 공유 슬롯 또는 자원 경합으로 실행되지 않았습니다.'
+                    if isinstance(error,CapacityBusy) else
+                    'Admission failed before launch. Check the original records. / 실행 전 접수 실패로 기존 기록 확인이 필요합니다.')
+            if not self._close_admission(key,state,reason):
+                raise
+
     def launch_subject(self,key,operation,claim):
-        _,state,_=self.load(key)
-        if (state['claim']!=claim or state['phase']!=dict(plan='planning',run='executing')[operation]
-                or cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])['value']['claim']!=claim):
+        folder,state,events=self.load(key)
+        bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        if state.get('admission'):
+            admission=self._pending(folder,state,events,bound)
+            shared.require_preview(admission['seal'])
+            if admission['operation']!=operation:
+                raise ValueError('Console operation changed')
+            if cancel.requested(bound):
+                raise cancel.Cancelled('Stop before admission')
+        elif state['phase']!=dict(plan='planning',run='executing')[operation]:
+            raise ValueError('Stale console launch claim')
+        if state['claim']!=claim or bound['value']['claim']!=claim:
             raise ValueError('Stale console launch claim')
         return self.dispatch_subject(state,operation)
 
@@ -148,21 +238,31 @@ class Console:
                 if s['request']!=data or s.get('parent_id')!=(parent.get('goal_id') if parent else None):raise ValueError('Existing goal request differs')
                 return self.view(key)
             self.available()
+            seal=None
             if shared.managed():
                 proposed=dict(id=key,revision=1,request=data,directions=parent['directions'] if parent else [])
-                shared.preview('console',self.dispatch_subject(proposed,'plan'),target=self.target)
+                seal=shared.preview('console',self.dispatch_subject(proposed,'plan'),target=self.target)
             folder.mkdir(mode=0o700);(folder/'history').mkdir()
             s={'id':key,'profile_path':str(self.path),'project_target':str(self.target),'request':dict(data),'goal':goal,'phase':'draft','revision':0,'directions':copy.deepcopy(parent['directions']) if parent else [],'parent_id':parent['goal_id'] if parent else None,'created_at':time.time()}
             self.record(folder,s,'goal_created',{'goal':goal,'seconds':data['seconds'],'cycles':data['cycles']})
             if parent:self.record(folder,s,'followup_of',{'goal_id':parent['goal_id'],'inherited_owner_directions':parent['directions'],'new_approval_required':True})
-            try:return self.queue(key,'plan',{},initial=True)
+            try:return self._queue(key,'plan',{},initial=True,seal=seal)
             except (ValueError,OSError,subprocess.SubprocessError) as error:
                 with lock(folder/'action.lock'):
-                    _,s,_=self.load(key);s.update(phase='draft_failed',reason=str(error));self.record(folder,s,'operation_failed',{'operation':'planning_setup','reason':str(error)})
+                    _,s,_=self.load(key)
+                    if s.get('admission'):raise
+                    s.update(phase='draft_failed',reason=str(error));self.record(folder,s,'operation_failed',{'operation':'planning_setup','reason':str(error)})
                 return self.view(key)
     def view(self,key):
         _,recorded,_=self.load(key);owned=_LAUNCHED.get(recorded.get('claim'))
         if owned is not None and owned.poll() is not None:_LAUNCHED.pop(recorded['claim'],None)
+        if recorded['phase']=='admitting':
+            try:
+                with lock(self.root/'intake.lock'):
+                    self._close_admission(key,recorded,
+                        'Admission interrupted before launch. / 실행 전에 접수가 중단됐습니다.')
+            except BlockingIOError:
+                pass  # A current owner may still cross the launch boundary.
         if recorded['phase']=='awaiting_resident':
             from console_resident import reconcile_wait
             reconcile_wait(self,key,recorded)
@@ -216,10 +316,12 @@ class Console:
     def available(self,key=None):
         if any(row['id']!=key and (row.get('blocks_new_work') or row['phase'] in (ACTIVE|{'history_invalid'})) for row in self.listing()):raise ValueError('Another goal is active; wait for it to stop / 다른 목표의 실행이 끝난 뒤 진행하세요')
     def queue(self,key,operation,data,initial=False):
-        if initial:return self._queue(key,operation,data,initial=True)
+        if initial:
+            if shared.managed():raise ValueError('Managed planning requires the original create request')
+            return self._queue(key,operation,data,initial=True)
         with lock(self.root/'intake.lock'):
             self.available(key);return self._queue(key,operation,data)
-    def _queue(self,key,operation,data,initial=False):
+    def _queue(self,key,operation,data,initial=False,seal=None):
         folder=self.folder(key)
         with lock(folder/'action.lock'):
             folder,s,_=self.load(key)
@@ -234,7 +336,7 @@ class Console:
                     if not direction['instruction'] and not direction['answers']:raise ValueError('Enter a direction / 반영할 지시를 입력하세요')
                     if shared.managed():
                         proposed=dict(s,revision=s['revision']+1,directions=s['directions']+[direction],draft_hash=None)
-                        shared.preview('console',self.dispatch_subject(proposed,'plan'),target=self.target)
+                        seal=shared.preview('console',self.dispatch_subject(proposed,'plan'),target=self.target)
                     s['directions'].append(direction);s.update(phase='draft_failed',plan=None,draft_hash=None,reason='Previous draft invalidated; revised contract preparation pending / 이전 계약은 무효이며 새 계약 준비 중입니다');self.record(folder,s,'owner_direction',direction)
                 try:captured=context(self.path)
                 except (ValueError,OSError,subprocess.SubprocessError) as error:
@@ -246,8 +348,8 @@ class Console:
             else:raise ValueError('Unknown operation')
             claim=uuid.uuid4().hex;s['claim']=claim
             s['cancel_scope'],s['cancel_scope_hash']=cancel.prepare(jobs.ROOT,folder,s,'plan')
-            self.record(folder,s,'planning_requested',{'revision':s['revision'],'context':captured,'claim':claim})
-        self.launch(key,'plan',claim)
+            self._record_request(folder,s,'planning_requested',{'revision':s['revision'],'context':captured,'claim':claim},'plan',seal)
+        self._dispatch_request(key,'plan',s)
         return self.view(key)
     def approve(self,key,data):
         with lock(self.root/'intake.lock'):
@@ -263,9 +365,10 @@ class Console:
             if s['context']['baseline']['inherited_commits'] and not data['include_inherited']:raise ValueError('Explicitly approve publication of inherited baseline commits / 기존 변경의 후보 게시 포함 여부를 확인하세요')
             if jobs.sha(self.cfg)!=s['context']['profile_sha256']:raise ValueError('Restart the console after a profile change')
             resident=self.cfg.get('execution_dispatch')=='resident'
+            seal=None
             if shared.managed() and not resident:
                 job,request=self.dispatch_request(s)
-                shared.preview('console',self.dispatch_subject(s,'run',data['include_inherited']),
+                seal=shared.preview('console',self.dispatch_subject(s,'run',data['include_inherited']),
                                work=(job,request,self.target,s['request']['cycles']))
             if resident:
                 from console_resident import runtime
@@ -276,8 +379,8 @@ class Console:
             s['phase']='awaiting_resident' if resident else 'executing'
             s['claim']=uuid.uuid4().hex
             s['cancel_scope'],s['cancel_scope_hash']=cancel.prepare(jobs.ROOT,folder,s,'run')
-            self.record(folder,s,'execution_approved',dict(s['approval'],claim=s['claim']))
-        if not resident:self.launch(key,'run',s['claim'])
+            self._record_request(folder,s,'execution_approved',dict(s['approval'],claim=s['claim']),'run',seal)
+        if not resident:self._dispatch_request(key,'run',s)
         return self.view(key)
     def acknowledge_stop(self,folder,claim):
         with lock(folder/'action.lock'):
@@ -295,19 +398,27 @@ class Console:
         bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
         with cancel.boundary(bound,allow_stop=True):
             with lock(folder/'action.lock'):
-                _,state,_=self.load(key)
+                _,state,events=self.load(key)
                 if state.get('cancel_scope_hash')!=data['binding']:raise ValueError('Execution identity changed')
                 if not state.get('stop'):
                     if state['phase'] not in ACTIVE:raise ValueError('Goal already finished; no stop applied')
+                    # Stop always wins. Contention may defer proof, never the stop itself.
                     receipt=cancel.request(bound,reason)
                     if state['phase']=='awaiting_resident':
                         from console_resident import prove_unstarted
                         prove_unstarted(folder,state,bound)
-                    state.update(phase='stop_requested',stop=receipt,reason='Stop requested; current admitted command may finish / 중지 요청됨·이미 시작한 명령의 안전 종료 대기')
-                    self.record(folder,state,'stop_requested',receipt)
+                    if state['phase']=='admitting':
+                        admission=self._pending(folder,state,events,bound)
+                        try:shared.verify_unstarted(admission['seal'])
+                        except BlockingIOError:pass
+                        else:self._stop_pending(folder,state,bound)
+                    else:
+                        state.update(phase='stop_requested',stop=receipt,reason='Stop requested; current admitted command may finish / 중지 요청됨·이미 시작한 명령의 안전 종료 대기')
+                        self.record(folder,state,'stop_requested',receipt)
         return self.view(key)
     def reconcile_stop(self,key):
         folder,state,_=self.load(key)
+        if state['phase']=='admitting':return
         if not state.get('stop') and state.get('cancel_scope_hash'):
             bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
             if cancel.requested(bound):
@@ -367,14 +478,28 @@ class Console:
 
     @shared.route('console', lambda self,key,operation,claim: self.launch_subject(key,operation,claim))
     def _launch(self,key,operation,claim):
+        _,current,_=self.load(key)
+        if current.get('admission'):
+            shared.require_preview(current['admission']['seal'])
         if shared.managed():
-            _,current,_=self.load(key)
             shared.check(target=self.target,pristine=True)
             if operation=='run':
                 self._verify_dispatch(current)
         folder=self.folder(key);receipt=folder/(claim+'.process.json')
         if receipt.exists():raise ValueError('Launch receipt already exists; no duplicate launch')
         _,state,_=self.load(key);bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        if state.get('admission'):
+            with cancel.boundary(bound,allow_stop=True),lock(folder/'action.lock'):
+                _,state,events=self.load(key)
+                if state['phase'] in STOPPING|{'stopped'} and cancel.requested(bound):
+                    return
+                admission=self._pending(folder,state,events,bound)
+                if cancel.requested(bound):
+                    shared.verify_unstarted(admission['seal'])
+                    self._stop_pending(folder,state,bound)
+                    return
+                state['phase']='executing' if operation=='run' else 'planning'
+                self.record(folder,state,'dispatch_admitted',admission)
         process=None;log=None
         try:
             log=(folder/(operation+'-'+claim+'.log')).open('ab')
