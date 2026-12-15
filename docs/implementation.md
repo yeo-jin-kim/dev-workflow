@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+[M3.2 reservations](13-shared-journal.md) account for shared seconds, cycles, slots and resources under the journal lock. Synthetic tests cover races, expiry, cancellation and interrupted writes. No dispatch or live limits are enabled.
+
 [M3.1 shared identity](13-shared-journal.md) binds approved task aliases across controller copies. Temporary tests cover duplicate grants, drift and journal loss. The helper is inactive and leaves existing launchers and approvals unchanged.
 
 The [stage merge policy](../AGENTS.md) authorizes the maintainer to fast-forward verified, policy-preserving controller changes after local checks, independent review and exact-commit push CI. Verify main CI after each stage. Target merges and live operations retain separate approval requirements. This owner decision of 2026-12-15 changes maintenance instructions only. No worker permissions, execution budgets or acceptance gates changed.
@@ -1209,6 +1211,8 @@ Validation: 361 tests passed in three fixed groups before final proof hardening.
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M3.2 예약](13-shared-journal.md) 기능은 저널 잠금 아래 공유 시간, 주기, 슬롯과 자원을 계산합니다. 경합, 만료, 중지와 쓰기 중단을 모의 시험했습니다. 실행이나 운영 한도를 활성화하지 않습니다.
 
 [M3.1 공유 식별](13-shared-journal.md) 기능은 컨트롤러 사본 간에 승인된 작업 별칭을 연결합니다. 임시 환경에서 승인 중복, 입력 변경과 저널 유실을 시험했습니다. 보조 기능은 비활성이며 기존 실행 경로와 승인에 변화가 없습니다.
 

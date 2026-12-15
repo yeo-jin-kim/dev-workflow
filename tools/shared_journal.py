@@ -2,13 +2,14 @@
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 import fcntl
+import json
 import os
 from pathlib import Path
 import re
 import secrets
 import stat
 
-from review_intake import durable, sha, strict_read
+from review_intake import MAX_BYTES, durable, sha, strict_read
 
 
 def identifier(value):
@@ -148,7 +149,7 @@ class _Journal:
             raise ValueError('Journal inventory mismatch')
         for number in range(1, count + 1):
             event = _read(path / f'{number}.json')
-            if event['previous'] != self.tip or event['kind'] != 'binding':
+            if event['previous'] != self.tip or event['kind'] not in ('binding', 'reservation', 'clock'):
                 raise ValueError('Invalid journal chain or unsupported event')
             self.events.append(event)
             self.tip = sha(event)
@@ -157,6 +158,8 @@ class _Journal:
 
     def match(self, record):
         for event in self.events:
+            if event['kind'] != 'binding':
+                continue
             old = event['data']
             if old == record:
                 return True
@@ -171,7 +174,10 @@ class _Journal:
         path = self.root._verify()
         number = len(self.events) + 1
         event = dict(kind=kind, previous=self.tip, data=data)
-        durable(path / f'{number}.json', event, exclusive=True)
+        encoded = json.dumps(event, ensure_ascii=False, indent=2, allow_nan=False).encode()
+        if len(encoded) > MAX_BYTES:
+            raise ValueError('Journal entry exceeds reader capacity')
+        durable(path / f'{number}.json', encoded, exclusive=True)
         self.root._verify()
         durable(path / 'head.json', self.root._head(number, sha(event)))
         self.events.append(event)

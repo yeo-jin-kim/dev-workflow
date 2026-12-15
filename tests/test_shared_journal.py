@@ -93,6 +93,12 @@ class JournalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.bind()
 
+    def test_large_entry_refused_before_mutation(self):
+        with patch('shared_journal.MAX_BYTES', 128), self.assertRaises(ValueError):
+            self.bind()
+        self.assertFalse((self.path / '1.json').exists())
+        self.assertEqual(self.bind(), 'allocation')
+
     def test_lost_tail_or_broken_head_is_not_fresh(self):
         self.bind()
         (self.path / '1.json').unlink()
