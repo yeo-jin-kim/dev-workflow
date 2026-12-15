@@ -49,6 +49,15 @@ Only managed direct console requests use this transition. The original grant, pl
 
 Run `python -B -m unittest discover -s tests -p test_shared_dispatch.py` for deterministic ordering of distinct allocations, restart before and after a charge, conflicting receipts and stop interruption. The competing allocation only writes a reservation. The tests do not start parallel workers or activate operating services.
 
+## M3.4 · Controlled synthetic overlap
+
+The owner approved isolated synthetic overlap on 2026-12-16. Run `python -B -m unittest discover -s tests -p test_shared_overlap.py` on an unconfigured controller. [Fixtures](../tests/test_shared_overlap.py) create disposable repositories, scopes and a private journal. [The probe](../tools/shared_overlap.py) uses the existing reservation, cancellation and watchdog paths. It accepts no worker command. The worker reads one approved file and waits at a barrier. Managed tickets still require 1 slot. The fixture journal cannot mix ordinary and synthetic reservations.
+
+- Only the fixture has 2 slots. Each task charges 60 seconds and 1 cycle against the original parent ceilings. Under the admission lock compare checkout identity, branch, file and any exclusive `simulator` claim. Treat all repositories as copies of one logical source. Require clean standalone checkouts, simple lowercase branches and flat tracked lowercase text files. Refuse directory scopes, symlinks and hard links. No device starts.
+- With both workers waiting, check distinct live process groups and refuse a third reservation. Compare peer evidence after a failure or stop. Verify that replacing the cancellation scope cannot bypass a stop. A proven interruption before watchdog launch after charging records `not_started` and retains the lease.
+- Record the observed owner, watchdog, worker and scope in `probe_running`. Require the original handle, matching registration and completion, and independent group checks before appending `probe_release`. Only occupancy changes. Never refund time or cycles, replay a task or inherit a closed receipt. A lost watchdog, missing barrier witness or inconsistent evidence holds capacity for reconciliation even if the worker exits.
+- These tests assume cooperating local writers. They do not prove OS isolation, general path analysis, parallel AI safety or operating readiness. No approval, live limit, service or publication policy changes.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -99,3 +108,12 @@ Run `python -B -m unittest discover -s tests -p test_shared_dispatch.py` for det
 **운영자 절차.** 새로 고침은 원래 요청을 조회하거나 대조하며 다시 실행하지 않습니다. 기존 호출자가 접수 잠금을 유지하면 요청을 그대로 둡니다. 설정 해시나 기록이 누락되거나 일치하지 않거나 읽을 수 없으면 해당 목표를 차단한 상태로 유지합니다. 원래 콘솔 이력, 범위, 프로세스와 중지 영수증, 공유 예약과 인계, 작업 항목 할당 및 게시 증거를 대조합니다. 활성 실행권에는 기존 중지 절차를 사용합니다. 경고 해제를 위해 증거를 삭제하거나 미확인 PID에 신호를 보내거나 승인을 재생성하거나 슬롯을 반환하지 않습니다. 이전 `executing` 또는 `stopping` 기록에는 새 접수 증거가 없으므로 계속 운영자의 대조가 필요합니다. 후속 작업은 별도 승인을 받아야 합니다.
 
 `python -B -m unittest discover -s tests -p test_shared_dispatch.py`로 서로 다른 할당의 실행 순서, 차감 전후 재시작, 영수증 충돌과 중지 처리 중단을 시험합니다. 경쟁 할당은 예약만 기록합니다. 시험에서 병렬 작업자를 시작하거나 운영 서비스를 활성화하지 않습니다.
+
+## M3.4 · 통제된 합성 병렬 시험
+
+소유자가 2026-12-16에 격리된 합성 병렬 시험을 승인했습니다. 관리 설정이 없는 컨트롤러에서 `python -B -m unittest discover -s tests -p test_shared_overlap.py`를 실행합니다. [시험 구성](../tests/test_shared_overlap.py)은 임시 저장소, 중지 범위와 비공개 저널을 생성합니다. [시험 모듈](../tools/shared_overlap.py)은 기존 예약, 취소, 감시 경로를 사용하며 Worker 명령을 입력받지 않습니다. Worker는 승인된 파일 하나를 읽고 동기화 지점에서 대기합니다. 관리 티켓은 여전히 1슬롯만 허용합니다. 시험 저널에서 일반 예약과 합성 예약을 섞을 수 없습니다.
+
+- 시험에만 2슬롯을 사용합니다. 각 작업은 원래 상위 한도에서 60초와 1사이클을 차감합니다. 접수 잠금 안에서 작업 사본 식별자, 브랜치, 파일과 독점 `simulator` 요청을 비교합니다. 모든 저장소를 같은 원본의 사본으로 취급합니다. 변경 없는 독립 작업 사본, 단순 소문자 브랜치와 최상위의 추적 중인 소문자 텍스트 파일만 허용합니다. 디렉터리 범위, 심볼릭 링크와 하드 링크를 거부합니다. 기기는 시작하지 않습니다.
+- 두 Worker가 대기하는 동안 서로 다른 프로세스 그룹의 생존을 확인하고 세 번째 예약을 거부합니다. 실패 또는 중지 뒤 동료 작업의 증거를 비교합니다. 중지 범위를 바꿔 중지를 우회할 수 없는지 확인합니다. 차감 뒤 감시 프로세스가 시작되기 전에 중단이 입증되면 `not_started`를 기록하고 점유를 유지합니다.
+- 확인한 소유자, 감시 프로세스, Worker와 범위를 `probe_running`에 기록합니다. 원래 프로세스 핸들, 일치하는 등록과 완료 기록 및 독립적인 그룹 검사를 요구한 뒤 `probe_release`를 추가합니다. 점유만 변경합니다. 시간과 사이클 환급, 작업 재실행 및 종료된 영수증 상속은 금지합니다. 감시 프로세스 유실, 동기화 지점 증거 누락 또는 증거 불일치 시 Worker가 종료돼도 대조를 위해 점유를 유지합니다.
+- 협력하는 로컬 기록자를 가정한 시험입니다. 운영체제 격리, 일반 경로 분석, AI 병렬 실행 안전성이나 운영 준비를 입증하지 않습니다. 승인, 실제 한도, 서비스 및 게시 정책은 변경하지 않습니다.
