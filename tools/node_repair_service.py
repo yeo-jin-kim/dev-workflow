@@ -1,4 +1,5 @@
 """Durable bounded node-candidate dispatch; domain operations stay in the target."""
+import shared_dispatch as shared
 import argparse
 import hashlib
 import hmac
@@ -54,7 +55,9 @@ class NodeRepairs:
             self.guard();now=time.time();mono=time.monotonic()
             r={'id':key,'policy':str(self.policy),'authority':self.authority,'source':self.source,'status':'queued','created_at':now,'deadline':now+self.seconds,'created_monotonic':mono,'deadline_monotonic':mono+self.seconds,'boot_reference':now-mono,'production_apply_authorized':False}
             save(path,r);path.chmod(0o600);self.wake.set();return r,False
+    @shared.route('node', lambda self,key: [str(self.policy),key])
     def process(self,key):
+        shared.check(target=self.target)
         path=self.path(key)
         with lock(self.queue/(key+'.lock')):
             r=self.get(key)
@@ -77,6 +80,7 @@ class NodeRepairs:
             except Exception as error:r.update(status='decision_required',reason=str(error))
             r['ended_at']=time.time();save(path,r);return r
     def dispatch(self,argv,out,deadline_monotonic):
+        shared.check(target=self.target)
         save(out/'command.json',argv)
         command=[sys.executable,str(Path(__file__).with_name('node_job.py')),'--command',str(out/'command.json'),'--job',str(out/'job.json'),'--parent',str(os.getpid()),'--deadline-monotonic',str(deadline_monotonic),'--cwd',str(self.target)]
         remaining=deadline_monotonic-time.monotonic()

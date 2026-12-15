@@ -1,4 +1,5 @@
 """Bounded dispatch of existing approved work or one opt-in console launch."""
+import shared_dispatch as shared
 import argparse
 import fcntl
 import os
@@ -166,6 +167,7 @@ class Resident:
                     import goal_sequence
                     _,approval,_=goal_sequence.load(key)
                     if approval['deadline']>self.record['deadline']:raise ValueError('Sequence deadline exceeds resident lifetime')
+                    shared.expected('sequence',key)
                     outcome=goal_sequence.run(key)
                     if outcome['status'] in {'decision_required','budget_exhausted','interrupted'}:
                         error=(TimeoutError if outcome['status']=='budget_exhausted' else ValueError)(outcome.get('reason','Sequence stopped'))
@@ -183,6 +185,7 @@ class Resident:
                         if state.get('cancellation'):raise ValueError('Console owns this work item')
                         # Do not start a job whose existing allowance exceeds the resident lifetime.
                         if state['deadline']>self.record['deadline']:raise ValueError('Job deadline exceeds resident lifetime; no launch')
+                        shared.work_item(state)
                         save(claim,{'work_item':key,'at':time.time(),'resident':self.cfg['id']},exclusive=True)
                         state=jobs.run(key)
                     elif claim.exists() and state['status'] not in jobs.FINAL:
@@ -216,7 +219,22 @@ class Resident:
         except (ValueError,OSError,KeyError,TypeError) as error:
             save(self.folder/'notification-error.json',{'reason':str(error),'at':time.time()})
 
+    def admission_guard(self):
+        # Called under the shared journal lock. Never wait on a clock writer here.
+        import bounded_clock
+        r=self.record
+        bounded_clock.remaining(r['created_at'],r['created_monotonic'],r['deadline'],
+                                r['created_monotonic']+self.cfg['total_seconds'])
+        if (self.folder/'stop').exists():
+            raise ValueError('Resident stopped')
+        if 'console_goal' in self.cfg:
+            spec=self.cfg['console_goal']
+            folder=ROOT/'.local/development-console'/spec['goal_id']
+            if (folder/(spec['claim']+'.stop.json')).exists():
+                raise ValueError('Console stopped')
+
     def run(self, once=False, lease_fd=None):
+        shared.preview('resident',str(self.path))
         lease=self.folder/'service.lock'
         fd=os.open(lease,os.O_CREAT|os.O_RDWR,0o600) if lease_fd is None else lease_fd
         try:
@@ -224,13 +242,19 @@ class Resident:
             if (observed.st_dev,observed.st_ino)!=(expected.st_dev,expected.st_ino):raise ValueError('Invalid inherited resident lease')
             try:fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
             except BlockingIOError:raise ValueError('Resident process already owns the lifetime lease')
+            if shared.managed():
+                self.require_activation()
+                if not self.guard():return
             return self._run(once)
         finally:os.close(fd)
 
+    @shared.route('resident', lambda self,once=False: str(self.path),
+                  guard=lambda self,once=False: self.admission_guard())
     def _run(self, once=False):
         save(self.folder/'service.json',{'status':'running','at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
         try:
             while self.tick():
+                if shared.managed():return
                 self.flush_notifications()
                 if once:return
                 time.sleep(self.cfg.get('poll_seconds',3))

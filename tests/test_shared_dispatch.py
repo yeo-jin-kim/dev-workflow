@@ -1,0 +1,583 @@
+"""Managed isolated entry and process tests. Git and Popen are real, providers are fixtures."""
+from dataclasses import asdict, replace
+import json
+import contextlib
+import io
+import os
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+from unittest.mock import patch
+
+import test_console_stop_process as stops
+import test_console_resident as resident_fixture
+import test_workflow_jobs as work
+import shared_dispatch as gate
+import workflow_jobs as jobs
+import workflow_job_stage
+import work_cancellation as cancel
+from shared_journal import Root, Binding, sha, durable
+from shared_reservation import Terms, Ceiling, LEVELS
+from delivery_evidence import manifest, fingerprint
+
+
+def configure(case, entry, steps, incident='one', expires=300, bind=True, slots=1,claimed_branch=None):
+    root, target = case.root, case.target
+    p = patch.object(gate, 'ROOT', root)
+    p.start()
+    case.addCleanup(p.stop)
+    tmp = tempfile.TemporaryDirectory(dir=root.parent)
+    case.addCleanup(tmp.cleanup)
+    outer = Path(tmp.name).resolve()
+    store = Root.provision(outer/'journal', [root, target])
+    start, tick = time.time()-1, time.monotonic()-1
+    caps = tuple(Ceiling(level, name, 300, 3, start, tick, start+expires, tick+expires)
+                 for level, name in zip(LEVELS, ('global','alpha','plan','queue','repo','task')))
+    cycles = 0 if entry in ('recovery','quality-audit') or (entry=='console' and steps['console'][2]=='plan') else 3
+    caps = (*caps[:-1],replace(caps[-1],cycles=cycles))
+    initial=jobs.git(target,'branch','--show-current')
+    execution=('workflow/goal-'+steps['console'][1][:12]
+               if 'console' in steps and steps['console'][2]=='run' else initial)
+    terms = Terms(300, cycles, slots, caps, sha(str(target)),
+                  sha([str(target),claimed_branch or execution]), ('fixture',))
+    authority = fingerprint([case.path])
+    branch = initial
+    steps = {role:sha(subject) for role,subject in steps.items()}
+    binding = Binding('task','fixture','alpha','one','plan',(incident,),sha([entry,steps]),
+                      sha([str(target),branch]),gate.baseline(target),manifest(root)['digest'],
+                      sha(authority),sha(asdict(terms)))
+    data = dict(version=1,root=asdict(store),binding=asdict(binding),terms=asdict(terms),
+                authority=authority,target=str(target),branch=branch,execution_branch=execution,incident=incident,
+                entry=entry,steps=steps)
+    if bind:
+        store.bind(binding,incident)
+    ticket,pin = gate._paths()
+    durable(ticket,data,exclusive=True)
+    durable(pin,sha(data),exclusive=True)
+    case.store = store
+    return store
+
+
+def rows(store, kind):
+    with store._locked() as journal:
+        return [event['data'] for event in journal.events if event['kind']==kind]
+
+
+class Admission(unittest.TestCase):
+    def setUp(self):
+        self.f = work.WorkItems()
+        self.f.setUp()
+        self.addCleanup(self.f.doCleanups)
+        self.root, self.target, self.path = self.f.root, self.f.f.repo, self.f.policy
+        self.key = sha(dict(policy=str(self.path),incident='one'))
+        self.steps = {'work':[self.key,sha(self.f.request)]}
+
+    def test_intake_pin_and_one_dispatch(self):
+        configure(self,'work',self.steps)
+        queued = self.f.submit()
+        self.assertEqual(self.f.submit()['deadline'],queued['deadline'])
+        self.assertEqual(rows(self.store,'reservation'),[])
+        with patch.object(jobs,'execute',return_value=2) as launch:
+            result = jobs.run(self.key)
+            self.assertEqual(result['status'],'decision_required')
+            self.assertEqual(jobs.run(self.key)['deadline'],queued['deadline'])
+            self.assertEqual(launch.call_count,1)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+        self.assertEqual(jobs.check_allocation(queued), jobs.allocation_path(self.key))
+        with self.assertRaises(ValueError):
+            workflow_job_stage.execute(self.key)
+
+    def test_wrong_request_and_alias_before_allocation(self):
+        configure(self,'work',self.steps)
+        for change in [dict(summary='other'),dict(incidentId='alternate')]:
+            with self.assertRaises(ValueError):
+                jobs.submit(self.path,dict(self.f.request,**change))
+        self.assertFalse(jobs.allocation_path(self.key).exists())
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_missing_binding(self):
+        configure(self,'work',self.steps,bind=False)
+        with self.assertRaises(ValueError):
+            self.f.submit()
+        self.assertFalse(jobs.allocation_path(self.key).exists())
+
+    def test_unavailable_pin_cannot_adopt_or_downgrade(self):
+        configure(self,'work',self.steps)
+        self.f.submit()
+        ticket,pin=gate._paths()
+        ticket.unlink()
+        with self.assertRaises(FileNotFoundError):
+            jobs.run(self.key)
+        pin.unlink()
+        with self.assertRaisesRegex(ValueError,'dispatch binding'):
+            jobs.run(self.key)
+        self.assertEqual(jobs.read(jobs.location(self.key)/'state.json')['status'],'queued')
+
+    def test_baseline_drift_before_charge(self):
+        configure(self,'work',self.steps)
+        self.f.submit()
+        (self.target/'task.txt').write_text('changed')
+        with self.assertRaisesRegex(ValueError,'baseline'):
+            jobs.run(self.key)
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_authority_drift_before_charge(self):
+        configure(self,'work',self.steps)
+        self.f.submit()
+        self.path.write_text(self.path.read_text()+' ')
+        with self.assertRaises(ValueError):
+            jobs.run(self.key)
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_parallel_ticket_never_activates(self):
+        configure(self,'work',self.steps,slots=2)
+        with self.assertRaises(ValueError):
+            self.f.submit()
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_stop_after_charge_before_spawn(self):
+        configure(self,'legacy',{'legacy':'entry'})
+        @gate.route('legacy',lambda: 'entry')
+        def run():
+            with patch.object(cancel,'check',side_effect=cancel.Cancelled):
+                gate.spawn(['unreachable'])
+        with patch.object(gate.subprocess,'Popen', wraps=gate.subprocess.Popen) as launch:
+            with self.assertRaises(cancel.Cancelled):
+                run()
+            self.assertFalse(any(c.args[0][0]=='unreachable' for c in launch.call_args_list))
+        with self.assertRaisesRegex(ValueError,'Already reserved'):
+            run()
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+        self.assertEqual(len(rows(self.store,'not_started')),1)
+
+    def test_internal_entry_rejects_wrong_child_pid(self):
+        configure(self,'work',self.steps)
+        with self.store._locked() as journal:
+            journal.append('transfer',dict(key='synthetic',role='worker',pid=os.getpid()+1))
+        with patch.dict(os.environ,{gate.TRANSFER:'synthetic'}):
+            with self.assertRaisesRegex(ValueError,'Child identity'):
+                workflow_job_stage.execute(self.key)
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_unbound_resource_cycles_and_duplicate_stage(self):
+        configure(self,'legacy',{'legacy':'entry','node':'bound'})
+        @gate.route('node',lambda:'bound')
+        def nested():
+            with self.assertRaisesRegex(ValueError,'resource'):
+                gate.check(resource='simulator')
+            with self.assertRaisesRegex(ValueError,'cycle'):
+                gate.check(cycles=4)
+            self.assertLess(gate.timeout(400),300)
+        @gate.route('legacy',lambda:'entry')
+        def run():
+            nested()
+            with self.assertRaisesRegex(ValueError,'already claimed'):
+                nested()
+        run()
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_staged_resident_intake_does_not_enable_foreground(self):
+        configure(self,'resident',dict(self.steps,resident='/fixture'))
+        queued=self.f.submit()
+        with self.assertRaisesRegex(ValueError,'Incorrect dispatch'):
+            jobs.run(self.key)
+        self.assertEqual(rows(self.store,'reservation'),[])
+        self.assertEqual(jobs.status(self.key)['deadline'],queued['deadline'])
+
+    def test_node_candidate_only(self):
+        import node_repair_service as node
+        contract=self.root/'contracts/node.json'
+        durable(contract,{'production_apply_authorized':False})
+        durable(self.path,dict(enabled=True,authorization_reference='fixture',target=str(self.target),
+                               total_seconds=60,contract=str(contract),command=['fixture','{request}','{output}']))
+        with patch.object(node,'ROOT',self.root):
+            service=node.NodeRepairs(self.path)
+            record,_=service.accept({'requestId':self.key})
+            configure(self,'node',{'node':[str(self.path),self.key]})
+            def worker(argv,out,timeout):
+                durable(Path(argv[2]),dict(requestId=self.key,status='awaiting_owner_review',
+                                          productionApplyAuthorized=False))
+                return 0
+            with patch.object(service,'dispatch',side_effect=worker) as launch:
+                result=service.process(self.key)
+                self.assertEqual(result['status'],'awaiting_owner_review')
+                self.assertFalse(result['production_apply_authorized'])
+                self.assertEqual(result['deadline'],record['deadline'])
+                with self.assertRaises(ValueError):
+                    service.process(self.key)
+                self.assertEqual(launch.call_count,1)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_branch_resource_must_match_real_checkout(self):
+        configure(self,'work',self.steps,claimed_branch='unrelated')
+        with self.assertRaises(ValueError):
+            self.f.submit()
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_resume_and_link_cannot_exceed_reserved_cycles(self):
+        f=self.f.f
+        delivery=f.delivery(cycles=5)
+        self.assertEqual(delivery.run()['status'],'ready_for_merge_approval')
+        before=delivery.state_file.read_bytes()
+        self.assertEqual(delivery.state['budget']['cycles'],1)
+        project=json.loads(f.project.read_text())
+        project['parent_budget']=dict(state_file=str(delivery.state_file),reason='Synthetic linked validation')
+        f.project.write_text(json.dumps(project))
+        configure(self,'delivery',{'delivery':'fixture'})
+        @gate.route('delivery',lambda:'fixture')
+        def attempt():
+            for folder in ('run','linked'):
+                with self.assertRaisesRegex(ValueError,'cycle limit'):
+                    f.delivery(folder,cycles=1)
+        attempt()
+        self.assertEqual(delivery.state_file.read_bytes(),before)
+        self.assertFalse(delivery.state_file.with_name('state.json.child.json').exists())
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_final_spawn_rechecks_local_time(self):
+        configure(self,'legacy',{'legacy':'fixture'})
+        @gate.route('legacy',lambda:'fixture')
+        def attempt():
+            def expired():
+                raise TimeoutError('local time expired')
+            gate.spawn(['unreachable'],final_guard=expired)
+        with self.assertRaisesRegex(TimeoutError,'local time expired'):
+            attempt()
+        self.assertEqual(len(rows(self.store,'not_started')),1)
+
+    def test_delivery_direct(self):
+        import delivery_loop
+        from types import SimpleNamespace
+        folder=self.f.f.base/'direct'
+        args=SimpleNamespace(codex=str(self.f.f.bindir/'codex'),max_cycles=3,total_seconds=300)
+        configure(self,'delivery',{'delivery':[str(self.f.f.project),str(folder),args.codex,3]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            delivery_loop.dispatch(args,self.f.f.project,folder)
+        with self.assertRaises(ValueError):
+            delivery_loop.dispatch(args,self.f.f.project,folder)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_legacy_loop(self):
+        import test_development_loop as legacy
+        f=legacy.DevelopmentLoopTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        f.root=self.target
+        configure(self,'legacy',{'legacy':[str(self.target),gate.path_id(f.contract),
+                                             gate.path_id(f.state_dir),'codex',1,30,None]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(f.go(),'complete')
+        with self.assertRaises(ValueError):
+            f.go()
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_quality_workflow_without_repair(self):
+        import quality_workflow as quality
+        output=self.root/'.local/quality'
+        durable(self.path,dict(enabled=True,authorization_reference='fixture',target=str(self.target),
+                               total_seconds=60,profile='task.txt',graph='graph',snapshot='snap',
+                               content='content',node_id='node',
+                               commands={k:[k,'{run}'] for k in ('audit','trial','compare')}))
+        configure(self,'quality',{'quality':[str(self.path),str(output)]})
+        def audit(argv,cwd,log,timeout):
+            durable(output/'audit.json',dict(schema_version=1,binding={},findings=[]))
+            return 0
+        with patch.object(quality,'ROOT',self.root),patch.object(quality,'execute',side_effect=audit) as launch:
+            result=quality.run(self.path,output)
+            self.assertFalse(result['production_apply_authorized'])
+            with self.assertRaises(ValueError):
+                quality.run(self.path,output)
+            self.assertEqual(launch.call_count,1)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_expired_ticket_before_dispatch(self):
+        configure(self,'work',self.steps,expires=.1)
+        with self.assertRaises(TimeoutError):
+            self.f.submit()
+        self.assertFalse(jobs.allocation_path(self.key).exists())
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+
+class ManagedConsole(unittest.TestCase):
+    create=stops.ProcessStops.create
+    draft=stops.ProcessStops.draft
+    process=stops.ProcessStops.process
+    approve=stops.ProcessStops.approve
+    cleanup_other=stops.ProcessStops.cleanup_other
+    wait=stops.ProcessStops.wait
+    launch=stops.ProcessStops.launch
+    finish_stop=stops.ProcessStops.finish_stop
+
+    def setUp(self):
+        stops.ProcessStops.setUp(self)
+        self.target = self.f.f.repo
+
+    def configure_console(self, view, entry='console'):
+        key=view['id']
+        s=self.app.load(key)[1]
+        operation='run' if s.get('plan') else 'plan'
+        steps={'console':self.app.dispatch_subject(s,operation,True if operation=='run' else None)}
+        incident='console-'+key
+        if operation=='run':
+            request=dict(incidentId=incident,route='development',summary=s['plan']['summary'],payload={})
+            policy=self.root/'projects/.local'/(incident+'-policy.json')
+            steps['work']=[sha(dict(policy=str(policy),incident=incident)),sha(request)]
+        if entry in ('resident','service'):
+            steps['resident']=str(self.config)
+        if entry=='service':
+            steps['service']=str(self.config)
+        configure(self,entry,steps,incident=incident)
+
+    def test_planning_process_and_stop(self):
+        request=dict(goal='Synthetic development goal',seconds=300,cycles=3,client_id='fixture-id')
+        key=sha(dict(profile=str(self.path),client=request['client_id']))[:32]
+        configure(self,'console',{'console':[str(self.path),key,'plan',1,request,[],None,None]})
+        with patch.object(type(self.app),'launch',self.launch_original):
+            view=self.app.create(request)
+        self.assertEqual(view['id'],key)
+        self.finish_stop(view)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+        self.assertEqual([r['role'] for r in rows(self.store,'transfer')],
+                         ['console-process','watchdog','planner'])
+
+    def test_resident_to_detached_worker_and_stop(self):
+        import resident_service
+        resident_fixture.prepare(self)
+        resident=resident_service.activate(self.config,'Synthetic isolated activation')
+        self.configure_console(self.waiting,'resident')
+        resident.run(once=True)
+        self.assertIsNone(resident.last_failure)
+        done=self.finish_stop(self.waiting)
+        self.assertFalse((self.f.f.fixture_state/'cihead').exists())
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+        self.assertEqual([r['role'] for r in rows(self.store,'transfer')],
+                         ['console-process','watchdog','worker'])
+        self.assertEqual(jobs.status(done['job_id'])['status'],'stopped')
+
+    def test_direct_complete_and_duplicate(self):
+        view=self.draft()
+        self.configure_console(view)
+        with patch.dict(os.environ,{'STOP_PUSH':'1'}),patch.object(type(self.app),'launch',self.launch_original):
+            current=self.approve(view)
+            done=self.wait(lambda: (v if (v:=self.app.view(view['id']))['phase']
+                                   in {'ready_for_review','decision_required'} else None),seconds=40)
+        self.assertEqual(done['phase'],'ready_for_review',done.get('reason'))
+        self.assertTrue(jobs.status(done['job_id'])['canRetest'])
+        self.assertEqual((self.f.f.fixture_state/'workers').read_text(),'1')
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+        with self.assertRaises(ValueError):
+            self.launch(current)
+
+    def test_missing_nested_work_denied_before_console_launch(self):
+        view = self.draft()
+        self.approve(view)
+        state = self.app.load(view['id'])[1]
+        configure(self, 'console', {'console':self.app.dispatch_subject(state,'run')})
+        before = self.f.f.cmd('git','branch','--show-current')
+        with self.assertRaisesRegex(ValueError,'Unbound dispatch step'):
+            self.launch(view)
+        self.assertEqual(self.f.f.cmd('git','branch','--show-current'),before)
+        self.assertFalse((self.app.folder(view['id'])/(state['claim']+'.process.json')).exists())
+        self.assertEqual(rows(self.store,'transfer'),[])
+
+    def test_local_approval_expires_during_shared_file_check(self):
+        view=self.draft()
+        self.approve(view)
+        folder,state,_=self.app.load(view['id'])
+        self.configure_console(view)
+        subject=self.app.dispatch_subject(state,'run')
+        real_check=gate.check
+        def check(**kwargs):
+            result=real_check(**kwargs)
+            if not kwargs:
+                state['approval']['monotonic_deadline']=time.monotonic()-1
+            return result
+        @gate.route('console',lambda:subject)
+        def run():
+            with patch.object(gate,'check',side_effect=check):
+                self.app.materialize(folder,state)
+        with self.assertRaises(TimeoutError):
+            run()
+        self.assertFalse((self.root/'contracts/.local'/('console-'+view['id']+'.json')).exists())
+        self.assertEqual(rows(self.store,'transfer'),[])
+
+    def test_incomplete_configuration_blocks_both_resident_launchers(self):
+        import resident_service
+        resident_fixture.prepare(self)
+        resident=resident_service.activate(self.config,'Isolated supervisor')
+        self.configure_console(self.waiting,'service')
+        gate._paths()[1].unlink()
+        with self.assertRaises(FileNotFoundError):
+            resident_service.supervise(self.config)
+        with self.assertRaises(FileNotFoundError):
+            resident.run(once=True)
+        self.assertEqual(rows(self.store,'reservation'),[])
+        self.assertEqual(rows(self.store,'transfer'),[])
+
+    def test_stale_console_authority_before_approval(self):
+        view=self.draft()
+        self.configure_console(view)
+        with self.assertRaisesRegex(ValueError,'Unbound dispatch'):
+            self.app.approve(view['id'],dict(draft_hash=view['draft_hash'],include_inherited=False))
+        self.assertTrue(self.app.view(view['id'])['can_approve'])
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_stopped_or_busy_resident_never_charged(self):
+        import resident_service
+        import fcntl
+        resident_fixture.prepare(self)
+        resident=resident_service.activate(self.config,'Isolated resident')
+        self.configure_console(self.waiting,'resident')
+        with (resident.folder/'service.lock').open('a') as lease:
+            fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            with self.assertRaisesRegex(ValueError,'lifetime lease'):
+                resident.run(once=True)
+        (resident.folder/'stop').write_text('{}')
+        resident.run(once=True)
+        self.assertEqual(rows(self.store,'reservation'),[])
+
+    def test_service_supervisor_lease_and_shutdown(self):
+        import resident_service
+        import fcntl
+        resident_fixture.prepare(self)
+        resident=resident_service.activate(self.config,'Isolated supervisor')
+        self.configure_console(self.waiting,'service')
+        original=resident.journal.read_bytes()
+        with (resident.folder/'service.lock').open('a') as lease:
+            fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            resident_service.supervise(self.config)
+            self.assertEqual(rows(self.store,'reservation'),[])
+        resident_service.supervise(self.config)
+        self.assertEqual(jobs.read(resident.folder/'supervisor.json')['exit_code'],0)
+        result=self.finish_stop(self.waiting)
+        self.assertEqual(jobs.status(result['job_id'])['status'],'stopped')
+        self.assertEqual(resident.journal.read_bytes(),original)
+        self.assertEqual([r['role'] for r in rows(self.store,'transfer')],
+                         ['resident','console-process','watchdog','worker'])
+        resident_service.supervise(self.config)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_sequence_uses_original_work_item_and_charge(self):
+        import goal_sequence as sequence
+        self.f.cfg['routes']['task']['project']=str(self.f.project)
+        self.f.policy.write_text(json.dumps(self.f.cfg))
+        project=jobs.read(self.f.project)
+        project['browser']=self.cfg['browser']
+        self.f.project.write_text(json.dumps(project))
+        plan=self.root/'projects/sequence.json'
+        durable(plan,dict(schema_version=1,enabled=True,id='fixture',total_seconds=300,
+                          max_reserved_cycles=3,tasks=[dict(id='first',policy=str(self.f.policy),
+                                                           request=self.f.request)]))
+        job=sha(dict(policy=str(self.f.policy),incident='one'))
+        with patch.object(sequence,'ROOT',self.root), patch.object(sequence,'notify'):
+            key=sequence.approve(plan,'Isolated fixture')['id']
+            configure(self,'sequence',{'sequence':key,'work':[job,sha(self.f.request)]})
+            with patch.dict(os.environ,{'STOP_PUSH':'1'}):
+                result=sequence.run(key)
+            self.assertEqual(result['status'],'awaiting_human_retest',result.get('reason'))
+            with self.assertRaises(ValueError):
+                sequence.run(key)
+            self.assertEqual(len(rows(self.store,'reservation')),1)
+            self.assertFalse(jobs.status(job)['merge_authorized'])
+
+
+class OtherPaths(unittest.TestCase):
+    def test_queue_preserves_existing_reservation_and_refuses_duplicate(self):
+        import test_approved_queue as queues
+        q=queues.QueueTests()
+        q.setUp()
+        self.addCleanup(q.doCleanups)
+        self.root,self.path,self.target=q.control,q.path,q.fixture.repo
+        configure(self,'queue',{'queue':[str(q.path),str(q.approval),str(q.state)]})
+        result=q.runner().run()
+        self.assertEqual(result['status'],'delivered_awaiting_merge')
+        prior=(q.state/'state.json').read_bytes()
+        with self.assertRaises(ValueError):
+            q.runner().run()
+        self.assertEqual((q.state/'state.json').read_bytes(),prior)
+        self.assertEqual(q.executed,['first'])
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_recovery_keeps_zero_repairs_and_original_proof(self):
+        import test_review_resume as reviews
+        import review_resume
+        f=reviews.ReviewResumeTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.root,self.path,self.target=f.f.root,f.grant,f.f.f.repo
+        key=f.allocate()['id']
+        prior=f.old.read_bytes()
+        configure(self,'recovery',{'recovery':key})
+        with patch.object(jobs,'execute',return_value=2) as launch:
+            review_resume.run(key)
+            self.assertEqual(launch.call_count,1)
+        with self.assertRaises(ValueError):
+            review_resume.execute(key)
+        with self.assertRaises(ValueError):
+            review_resume.run(key)
+        self.assertEqual(rows(self.store,'reservation')[0]['terms']['cycles'],0)
+        self.assertEqual(f.old.read_bytes(),prior)
+
+    def test_protocol_full_synthetic_repair(self):
+        import test_quality_improvement as quality
+        f=quality.QualityProtocolTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.root,self.path,self.target=f.ctrl,f.cfg,f.target
+        jobs.git(self.root,'init','-q')
+        (self.root/'.gitignore').write_text('.local/\n')
+        configure(self,'protocol',{'protocol':str(self.path)})
+        result=f.run_protocol()
+        self.assertEqual(result['status'],'awaiting_human_retest')
+        self.assertFalse(result['merge_authorized'])
+        with self.assertRaises(ValueError):
+            f.run_protocol()
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_answer_and_review_intake_replay(self):
+        import answer_dispatch
+        import review_intake
+        import test_review_intake as fixture
+        import shutil
+        f=fixture.IntakeTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.root,self.path,self.target=f.control,f.policy,f.f.repo
+        shutil.copytree(stops.TOOLS,self.root/'tools',dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns('__pycache__'))
+        notes={'reviewRecord':f.record}
+        output=self.root/'.local/answer'
+        key=review_intake.select_record(f.document)[1]
+        base,_=review_intake.locations(key)
+        configure(self,'answer',{'answer':[notes,str(self.path),str(output)],'review-intake':key,
+                                 'queue':[str(base/'queue.json'),str(base/'approval.json'),
+                                          str(self.root/'.local/review-runs'/key)]})
+        with contextlib.redirect_stdout(io.StringIO()):
+            result=answer_dispatch.dispatch(notes,self.path,output)
+        self.assertEqual(result['phase'],'awaiting_human_retest',result)
+        self.assertFalse(result['merge_authorized'])
+        with self.assertRaises(ValueError):
+            answer_dispatch.dispatch(notes,self.path,output)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+        self.assertIn('replay',[r['role'] for r in rows(self.store,'transfer')])
+
+    def test_quality_intake_audit_only(self):
+        import test_quality_intake as fixture
+        f=fixture.IntakeTests()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        self.root,self.path,self.target=f.root,f.policy,f.target
+        for path in (self.root,self.target):
+            jobs.git(path,'init','-q')
+            (path/'.gitignore').write_text('.local/\n')
+            jobs.git(path,'add','.')
+            jobs.git(path,'-c','user.name=Test','-c','user.email=test@example.invalid','commit','-qm','fixture')
+        configure(self,'quality-audit',{'quality-audit':[str(self.path),f.notes]})
+        result,_=f.intake.accept(f.notes)
+        with self.assertRaises(ValueError):
+            f.intake.process(result['id'])
+        self.assertEqual(f.intake.get(result['id'])['status'],'queued')
+        self.assertEqual(rows(self.store,'reservation')[0]['terms']['cycles'],0)

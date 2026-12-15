@@ -40,12 +40,17 @@ def save(path, value):
 def execute(argv, root, log, timeout, prompt=None):
     import work_cancellation as cancel
     cancel.check()
+    import shared_dispatch as shared
+    started=time.monotonic()
+    timeout=shared.timeout(timeout)
     shared_group = os.environ.get('DEV_WORKFLOW_GROUP_BOUNDARY') == str(os.getpgrp())
     if shared_group:cancel.require_owned_group()
     with log.open('w') as out:
         proc, cancellation_receipt = cancel.start(argv, cwd=root, stdin=subprocess.PIPE if prompt else subprocess.DEVNULL,
                                 stdout=out, stderr=subprocess.STDOUT, text=True, start_new_session=not shared_group)
         try:
+            if shared.managed():
+                timeout=max(0,timeout-(time.monotonic()-started))
             proc.communicate(prompt, timeout=timeout)
         except (subprocess.TimeoutExpired, KeyboardInterrupt) as error:
             # Persist before terminating a shared group, including this caller.
@@ -105,6 +110,17 @@ def effective_contract(contract):
 
 
 def run(root, contract_path, state_dir, codex, max_cycles, total_seconds, project_context=None):
+    import shared_dispatch as shared
+    def identity(*args):
+        return [shared.path_id(root), shared.path_id(contract_path), shared.path_id(state_dir),
+                str(codex), max_cycles, total_seconds, project_context]
+    guarded = shared.route('legacy', identity)(_run)
+    return guarded(root, contract_path, state_dir, codex, max_cycles, total_seconds, project_context)
+
+
+def _run(root, contract_path, state_dir, codex, max_cycles, total_seconds, project_context):
+    import shared_dispatch as shared
+    shared.check(target=root, cycles=max_cycles)
     controls = control_fingerprint(ROOT)
     root = root.resolve()
     contract_path = contract_path.resolve()

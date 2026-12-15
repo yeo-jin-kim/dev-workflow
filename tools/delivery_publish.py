@@ -1,4 +1,5 @@
 """Controller-owned branch publication and exact-head push CI. Never merges targets."""
+import shared_dispatch as shared
 import json
 import hashlib
 from pathlib import Path
@@ -192,6 +193,7 @@ class Publisher:
         return True
 
     def publish(self, incomplete=False):
+        shared.check(target=self.root)
         cfg, state = self.config, self.state
         if git(self.root, 'branch', '--show-current') != cfg['head'] or repository_identity(git(self.root, 'remote', 'get-url', cfg['remote'])) != cfg['repository']:
             raise Halt('publication_blocked', 'Branch/remote identity changed since preflight.')

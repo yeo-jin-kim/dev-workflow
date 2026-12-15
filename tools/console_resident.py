@@ -1,4 +1,5 @@
 """One optional launch handoff. The existing console owns the entire job lifecycle."""
+import shared_dispatch as shared
 import os
 import re
 import subprocess
@@ -112,6 +113,11 @@ def handoff(resident, record, *, admit=False):
                 if not resident.guard():
                     raise ValueError('Resident stopped or expired')
                 approval_remaining(folder, state['approval'])
+                shared.check(target=app.target,pristine=True)
+                if shared.managed():
+                    shared.expected('console',app.dispatch_subject(state,'run'))
+                    app._verify_dispatch(state)
+                    approval_remaining(folder, state['approval'])
                 # Journal before spawning. Another resident ID or a lost receipt cannot replay.
                 state['resident'] = {'id': resident.cfg['id'], 'allocation': jobs.sha(record),
                                      'scope_sha256': bound['hash']}

@@ -1,4 +1,5 @@
 """Restart wrapper for an existing bounded resident grant, with durable operator stop."""
+import shared_dispatch as shared
 import argparse
 import fcntl
 import os
@@ -48,6 +49,7 @@ def supervise(config):
         if 'console_goal' in cfg and (folder/'console.dispatch.json').exists():return
         if not value.guard():
             save(folder/'supervisor.json',{'status':'stopped_or_expired','at':time.time(),'deadline':value.record['deadline']});return
+        shared.preview('service',str(path),nested=('resident',str(path)))
         lease=os.open(folder/'service.lock',os.O_CREAT|os.O_RDWR,0o600)
         try:fcntl.flock(lease,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except BlockingIOError:
@@ -63,7 +65,11 @@ def supervise(config):
         old={s:signal.signal(s,stop) for s in [signal.SIGINT,signal.SIGTERM]}
         try:
             with (folder/'service-output.log').open('ab') as log:
-                child=subprocess.Popen(argv,cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True,pass_fds=(lease,))
+                @shared.route('service',lambda: str(path),guard=value.admission_guard)
+                def launch():
+                    shared.expected('resident',str(path))
+                    return shared.spawn(argv,cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True,pass_fds=(lease,))
+                child=launch()
                 os.close(lease);lease=None
                 save(folder/'supervisor.json',{'status':'running','pid':os.getpid(),'child_pid':child.pid,'at':time.time(),'deadline':value.record['deadline']})
                 while child.poll() is None:

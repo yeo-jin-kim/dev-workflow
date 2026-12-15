@@ -1,4 +1,4 @@
-"""Inactive shared allocation helpers. No approval, launch or implicit initialization."""
+"""Shared allocation helpers. No approval, launch or implicit initialization."""
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 import fcntl
@@ -149,7 +149,7 @@ class _Journal:
             raise ValueError('Journal inventory mismatch')
         for number in range(1, count + 1):
             event = _read(path / f'{number}.json')
-            if event['previous'] != self.tip or event['kind'] not in ('binding', 'reservation', 'clock'):
+            if event['previous'] != self.tip or event['kind'] not in ('binding', 'reservation', 'clock', 'stage', 'transfer', 'not_started'):
                 raise ValueError('Invalid journal chain or unsupported event')
             self.events.append(event)
             self.tip = sha(event)

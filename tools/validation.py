@@ -1,4 +1,5 @@
 """One mandatory validator per approved delivery. Never substitute a weaker adapter."""
+import shared_dispatch as shared
 import hashlib
 import json
 from pathlib import Path
@@ -55,6 +56,7 @@ class Chrome:
         delivery.browser_preflight()
 
     def execute(self, delivery, before):
+        shared.check()
         return delivery.browser_verify(before)
 
     def verify(self, folder, digest, reported, state):
@@ -149,6 +151,7 @@ class Simulator:
 
     def preflight(self, delivery):
         self.protect(delivery.root, delivery.project)
+        shared.check(target=delivery.root,resource='simulator')
         cmd = [sys.executable, '-I', str(delivery.root/'ci/ios_check.py'), 'probe']
         if delivery.recorder.command(cmd,'ios-probe',cap=90,reserve=120):
             raise Halt('capability_blocked','Required iOS Simulator or build tools unavailable')
@@ -156,6 +159,7 @@ class Simulator:
         delivery.mobile_tools = read(delivery.recorder.folder/'ios-probe.log')
 
     def execute(self, delivery, before):
+        shared.check(target=delivery.root,resource='simulator')
         delivery.checkpoint('simulator_verifying')
         self.protect(delivery.root, delivery.project)
         folder = delivery.recorder.folder

@@ -1,4 +1,5 @@
 """Explicit owner-approved goal sequence over durable work items; never invent goals."""
+import shared_dispatch as shared
 import argparse
 import hashlib
 import json
@@ -170,6 +171,7 @@ def completed_task(out, task, entry):
         verified(task,old,entry)  # Historical sequence continuity only; never retest/merge authority.
 
 
+@shared.route('sequence', lambda key: key)
 def run(key):
     out=folder(key)
     with lock(out/'dispatch.lock'):
@@ -197,6 +199,8 @@ def run(key):
                         expected=grant['baseline']
                     if baseline(task['target'])!=expected:return stop(out,s,'decision_required','Approved next baseline changed; explicit baseline authorization required: '+name)
                     if claim.exists():return stop(out,s,'interrupted','Ambiguous task allocation; do not replay: '+name)
+                    shared.check(target=task['target'],pristine=True)
+                    shared.expected('work',[task['job_id'],jobs.sha(task['request'])])
                     save(claim,{'job_id':task['job_id'],'at':time.time()},exclusive=True)
                     result=jobs.submit(task['policy'],task['request'],deadline=a['deadline'])
                     if result.get('id')!=task['job_id']:raise ValueError('Submitted job identity differs from approved task')

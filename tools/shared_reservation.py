@@ -1,4 +1,4 @@
-"""Inactive accounting over the shared allocation journal. Never launches or releases."""
+"""Accounting over the shared allocation journal. Never launches or releases."""
 from dataclasses import asdict, dataclass
 import math
 
@@ -29,7 +29,8 @@ class Ceiling:
     def validate(self):
         identifier(self.key)
         _positive(self.seconds)
-        _positive(self.cycles)
+        if self.level != 'task' or self.cycles != 0 or type(self.cycles) is not int:
+            _positive(self.cycles)
         for stamp in (self.created, self.monotonic, self.deadline, self.deadline_monotonic):
             if type(stamp) not in (int, float) or not math.isfinite(stamp) or stamp < 0:
                 raise ValueError('Invalid parent clock')
@@ -49,12 +50,16 @@ class Terms:
     resources: tuple
 
     def record(self, binding):
-        for value in (self.seconds, self.cycles, self.slots):
+        if type(self.cycles) is not int or self.cycles < 0:
+            raise ValueError('Invalid cycle charge')
+        for value in (self.seconds, self.slots):
             _positive(value)
         if self.seconds > 3600 or self.cycles > 5:
             raise ValueError('Outside W3 route maxima')
         if type(self.ceilings) is not tuple or tuple(c.level for c in self.ceilings) != LEVELS:
             raise ValueError('Missing or unordered ceilings')
+        if self.cycles == 0 and self.ceilings[-1].cycles != 0:
+            raise ValueError('Zero charge requires a zero-repair task')
         keys = dict(project=binding.project, plan=binding.plan, task=binding.allocation)
         keys['global'] = 'global'
         for cap in self.ceilings:

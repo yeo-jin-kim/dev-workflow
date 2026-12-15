@@ -1,4 +1,5 @@
 """Trusted-command data quality pipeline. Target domain code stays in its repo."""
+import shared_dispatch as shared
 import argparse
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +17,7 @@ def read(path):return json.loads(Path(path).read_text())
 def sha(value):return hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()
 
 
+@shared.route('quality', lambda policy_path,output,**opts: [shared.path_id(policy_path),shared.path_id(output)])
 def run(policy_path, output, *, expected_binding=None, deadline_limit=None, issue_evidence=None, expected_target=None, expected_snapshot=None, authority_files=None):
     policy_path=Path(policy_path).resolve();cfg=read(policy_path)
     if not policy_path.is_relative_to(ROOT/'projects') or cfg.get('enabled') is not True or not cfg.get('authorization_reference'):
@@ -53,6 +55,7 @@ def run(policy_path, output, *, expected_binding=None, deadline_limit=None, issu
             for k,v in values.items():a=a.replace('{'+k+'}',v)
             args.append(a)
         return args
+    shared.check(target=target,cycles=cycles)
     out.mkdir(parents=True,exist_ok=False);out.chmod(0o700)
     if expected_binding is not None:save(out/'review-binding.json',{'binding':expected_binding,'snapshot_sha256':expected_snapshot})
     started=time.time();deadline=min(started+seconds,deadline_limit) if deadline_limit is not None else started+seconds;receipt={'schema_version':1,'status':'auditing','started_at':started,'deadline':deadline,'identity':identity,'steps':[],'production_apply_authorized':False}
