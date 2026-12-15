@@ -50,6 +50,8 @@ def configuration(path, route):
     files = [path];engine = selected['engine']
     if engine in {'delivery', 'quality_delivery'}:
         project_path = control_file(selected['project'], 'projects');project = read(project_path)
+        if project.get('console_scope')!=selected.get('console_scope'):
+            raise ValueError('Project and route must bind the same console scope')
         contract_path = control_file(project['contract'], 'contracts');contract = read(contract_path)
         from contract_limits import validate_contract_limits
         validate_contract_limits(contract, selected['total_seconds'], selected['max_cycles'])
@@ -109,11 +111,28 @@ def check_allocation(state):
     return path
 
 
+def require_resident_process(scope):
+    claim=scope['value']['claim']
+    receipt=read(scope['folder']/(claim+'.process.json'))
+    if (receipt.get('pid'),receipt.get('claim'),receipt.get('operation'))!=(os.getpid(),claim,'run'):
+        raise ValueError('Only the admitted console process may dispatch this work item')
+
+
 def submit(policy, request, *, deadline=None):
     if not isinstance(request,dict) or set(request) != {'incidentId','route','summary','payload'}:raise ValueError('Incident, route, summary and payload only')
     if not isinstance(request['incidentId'],str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}', request['incidentId']):raise ValueError('Stable incident ID required')
     if not isinstance(request['summary'],str) or not 1 <= len(request['summary'].strip()) <= 8000 or not isinstance(request['payload'],dict):raise ValueError('Bounded summary and object payload required')
     path,route,target,authority = configuration(policy, request['route'])
+    import work_cancellation as cancel
+    scope=cancel.scope()
+    if 'console_scope' in route:
+        if not scope or route['console_scope']!={'path':str(scope['path']),'hash':scope['hash']}:
+            raise ValueError('Original console approval scope required')
+        cancel.check()
+        if 'resident_approval' in scope['value']:
+            require_resident_process(scope)
+            from console_resident import verify_allocation
+            verify_allocation(scope,sha({'policy':str(path),'incident':request['incidentId']}))
     allowed=route.get('allowed_incident_ids')
     if allowed is not None:
         if not isinstance(allowed,list) or not allowed or any(not isinstance(v,str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}',v) for v in allowed):raise ValueError('Explicit incident allowlist required')
@@ -140,11 +159,16 @@ def submit(policy, request, *, deadline=None):
                  'deadline':now+allowance,'deadline_monotonic':mono+allowance,
                  'boot_reference':now-mono,'max_cycles':route['max_cycles'],'status':'queued','history':[],
                  'merge_authorized':False,'production_apply_authorized':False}
-        import work_cancellation as cancel
-        scope=cancel.scope()
         if scope:
             goal=scope['value']['goal_id'];expected_policy=(ROOT/'projects/.local'/('console-'+goal+'-policy.json')).resolve()
             if scope['value']['operation']!='run' or path!=expected_policy or request['incidentId']!='console-'+goal:raise ValueError('Cancellation scope does not own this allocation')
+            if 'console_scope' in route:
+                cancel.check()
+                wall,monotonic=scope['value']['console_deadlines']
+                state['deadline']=min(state['deadline'],wall)
+                state['deadline_monotonic']=min(state['deadline_monotonic'],monotonic)
+                if state['deadline']<=time.time() or state['deadline_monotonic']<=time.monotonic():
+                    raise TimeoutError('Original console approval expired')
             state['cancellation']={'path':str(scope['path']),'hash':scope['hash']}
         save(allocation,{'schema_version':1,'identity':allocation_identity(state),'provenance':{'kind':'original_allocation'}},exclusive=True)
         folder.mkdir(mode=0o700);save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
@@ -299,7 +323,13 @@ def run(key):
     binding=recorded.get('cancellation')
     if not binding:return _run(key)
     import work_cancellation as cancel
+    inherited=os.environ.get(cancel.ENV)
     with cancel.bound(binding['path'],binding['hash']):
+        scope=cancel.scope()
+        if 'resident_approval' in scope['value']:
+            if not inherited or json.loads(inherited)!=binding:
+                raise ValueError('Only the admitted console process may dispatch this work item')
+            require_resident_process(scope)
         try:return _run(key)
         except cancel.Cancelled:
             with lock(folder/'dispatch.lock'):

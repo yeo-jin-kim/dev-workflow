@@ -22,10 +22,20 @@ def paths(config):
 
 def activate(config,reference):
     if not isinstance(reference,str) or not reference.strip():raise ValueError('Actual service activation reference required')
-    value=resident.Resident(config)
+    value=resident.Resident(config,activating=True)
     # Existing stop and expiration are never cleared by activation or process restart.
     if not value.guard():raise ValueError('Resident is stopped or expired; no renewed grant')
-    save(value.folder/'activation.json',{'configuration':str(value.path),'reference':reference,'deadline':value.record['deadline'],'at':time.time(),'execution_authorized':'original resident grant only','merge_authorized':False})
+    receipt={'configuration':str(value.path),'reference':reference,'deadline':value.record['deadline'],'at':time.time(),'execution_authorized':'original resident grant only','merge_authorized':False}
+    path=value.folder/'activation.json'
+    if 'console_goal' in value.cfg:
+        if path.exists():
+            value.require_activation()
+            return value
+        from console_resident import runtime
+        receipt['runtime']=runtime()
+        receipt['allocation']=jobs.sha(value.record)
+        save(path,receipt,exclusive=True)
+    else:save(path,receipt)
     return value
 
 
@@ -34,6 +44,8 @@ def supervise(config):
     if not (folder/'activation.json').exists():raise ValueError('Activate the approved resident before supervising it')
     with lock(folder/'supervisor.lock'):
         value=resident.Resident(path)
+        value.require_activation()
+        if 'console_goal' in cfg and (folder/'console.dispatch.json').exists():return
         if not value.guard():
             save(folder/'supervisor.json',{'status':'stopped_or_expired','at':time.time(),'deadline':value.record['deadline']});return
         lease=os.open(folder/'service.lock',os.O_CREAT|os.O_RDWR,0o600)
@@ -83,6 +95,9 @@ def resume(config,reference):
     path,cfg,folder=paths(config)
     with lock(folder/'supervisor.lock'):
         value=resident.Resident(path)
+        value.require_activation()
+        if 'console_goal' in cfg and (folder/'console.dispatch.json').exists():
+            raise ValueError('Console dispatch already claimed; no replay')
         import bounded_clock
         r=value.record
         bounded_clock.remaining(r['created_at'],r['created_monotonic'],r['deadline'],r['created_monotonic']+cfg['total_seconds'],value.journal.with_suffix('.clock.json'))
@@ -99,6 +114,7 @@ def launch_agent(config,destination):
     path,cfg,folder=paths(config)
     value=resident.Resident(path)
     if not (folder/'activation.json').exists() or not value.guard():raise ValueError('Live explicitly activated grant required')
+    value.require_activation()
     destination=Path(destination).expanduser()
     allowed=Path.home()/'Library/LaunchAgents'/('dev.workflow.'+cfg['id']+'.plist')
     if destination!=allowed:raise ValueError('Exact per-user LaunchAgents destination required')
@@ -116,4 +132,4 @@ if __name__=='__main__':
     elif a.action=='resume':print(resume(a.config,a.reference))
     elif a.action=='launch-agent':print(launch_agent(a.config,a.destination))
     else:
-        _,_,folder=paths(a.config);save(folder/'stop',{'at':time.time(),'reference':a.reference or 'Operator stop'})
+        _,_,folder=paths(a.config);resident.stop(folder,a.reference or 'Operator stop')

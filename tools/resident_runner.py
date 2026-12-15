@@ -1,4 +1,4 @@
-"""Bounded resident dispatch for explicitly approved existing work items only."""
+"""Bounded dispatch of existing approved work or one opt-in console launch."""
 import argparse
 import fcntl
 import os
@@ -57,7 +57,12 @@ def configuration(path):
     if 'evidence_only' in cfg and type(cfg['evidence_only']) is not bool:raise ValueError('Explicit boolean evidence-only option required')
     keys=cfg.get('work_items',[]);sequences=cfg.get('sequences',[])
     if cfg.get('evidence_only') and sequences:raise ValueError('Evidence-only monitoring cannot run goal sequences')
-    if not isinstance(keys,list) or not isinstance(sequences,list) or not (keys or sequences) or len(keys)+len(sequences)>20 or len(keys)!=len(set(keys)) or len(sequences)!=len(set(sequences)):
+    if 'console_goal' in cfg:
+        from console_resident import validate_spec
+        validate_spec(cfg['console_goal'])
+        if keys!=[] or sequences!=[] or cfg.get('evidence_only'):
+            raise ValueError('A console resident must be exclusive')
+    elif not isinstance(keys,list) or not isinstance(sequences,list) or not (keys or sequences) or len(keys)+len(sequences)>20 or len(keys)!=len(set(keys)) or len(sequences)!=len(set(sequences)):
         raise ValueError('Explicit list of at most 20 existing work items required')
     for key in [*keys,*sequences]:jobs.location(key)
     seconds=cfg.get('total_seconds');poll=cfg.get('poll_seconds',3)
@@ -66,8 +71,17 @@ def configuration(path):
     return path,cfg
 
 
+def stop(folder, reference):
+    folder.mkdir(parents=True,exist_ok=True)
+    # Order an acknowledged service stop against a single console launch.
+    with (folder/'admission.lock').open('a') as stream:
+        fcntl.flock(stream,fcntl.LOCK_EX)
+        if not (folder/'stop').exists():
+            save(folder/'stop',{'at':time.time(),'reference':reference},exclusive=True)
+
+
 class Resident:
-    def __init__(self, path):
+    def __init__(self, path, *, activating=False):
         self.path,self.cfg=configuration(path)
         self.folder=ROOT/'.local/residents'/self.cfg['id'];self.folder.mkdir(parents=True,exist_ok=True,mode=0o700)
         self.last_failure=None
@@ -82,6 +96,11 @@ class Resident:
                     if record['binding']!=self.binding:raise ValueError('Resident grant/controller changed; no renewal')
                 else:
                     if (self.folder/'allocation.json').exists():raise ValueError('Resident journal missing; no renewed allowance')
+                    if 'console_goal' in self.cfg:
+                        if not activating or (self.folder/'activation.json').exists() or (self.folder/'stop').exists():
+                            raise ValueError('Explicit initial activation required; no renewed grant')
+                        from console_resident import runtime
+                        runtime(probe=True)
                     # All jobs already own their immutable individual allowances.
                     for key in self.cfg.get('work_items',[]):
                         if self.cfg.get('evidence_only'):
@@ -99,6 +118,9 @@ class Resident:
                         import goal_sequence
                         for key in self.cfg['sequences']:goal_sequence.load(key)
                     now=time.time();record={'binding':self.binding,'created_at':now,'created_monotonic':time.monotonic(),'deadline':now+self.cfg['total_seconds']}
+                    if 'console_goal' in self.cfg:
+                        from console_resident import handoff
+                        handoff(self,record)
                     save(self.journal,record,exclusive=True)
                     save(self.folder/'allocation.json',record,exclusive=True)
             self.record=record
@@ -106,6 +128,18 @@ class Resident:
             self.failure(self.cfg['id'],error)
             save(self.folder/'service.json',{'status':self.last_failure['status'],'phase':'initialization','failure':self.last_failure,'at':time.time(),'deadline':None,'merge_authorized':False})
             raise
+
+    def require_activation(self):
+        if 'console_goal' not in self.cfg:return
+        path=self.folder/'activation.json'
+        if not path.is_file():raise ValueError('Explicit console service activation required')
+        receipt=read(path)
+        from console_resident import runtime
+        if (receipt.get('runtime')!=runtime() or receipt.get('allocation')!=jobs.sha(self.record) or receipt.get('configuration')!=str(self.path)
+                or receipt.get('deadline')!=self.record['deadline'] or not receipt.get('reference')
+                or receipt.get('merge_authorized') is not False
+                or read(self.journal)!=self.record or read(self.folder/'allocation.json')!=self.record):
+            raise ValueError('Resident activation, runtime or grant changed')
 
     def guard(self):
         if jobs.sha(read(self.path))!=self.binding['configuration'] or manifest(ROOT)['digest']!=self.binding['controller']:
@@ -119,6 +153,13 @@ class Resident:
     def tick(self):
         with lock(self.folder/'runner.lock'):
             if not self.guard():return False
+            if 'console_goal' in self.cfg:
+                from console_resident import handoff
+                with lock(self.folder/'admission.lock'):
+                    self.require_activation()
+                    if not self.guard() or (self.folder/'console.dispatch.json').exists():return False
+                    handoff(self,self.record,admit=True)
+                return False  # Detached console owns execution and postflight.
             for key in self.cfg.get('sequences',[]):
                 if not self.guard():return False
                 try:
@@ -139,6 +180,7 @@ class Resident:
                         evidence_status(key);continue
                     state=jobs.status(key)
                     if state['status']=='queued' and not claim.exists():
+                        if state.get('cancellation'):raise ValueError('Console owns this work item')
                         # Do not start a job whose existing allowance exceeds the resident lifetime.
                         if state['deadline']>self.record['deadline']:raise ValueError('Job deadline exceeds resident lifetime; no launch')
                         save(claim,{'work_item':key,'at':time.time(),'resident':self.cfg['id']},exclusive=True)
@@ -204,7 +246,7 @@ def cli():
     if a.action=='run':Resident(a.config).run(a.once,a.lease_fd);return
     _,cfg=configuration(a.config);folder=ROOT/'.local/residents'/cfg['id']
     if a.action=='stop':
-        folder.mkdir(parents=True,exist_ok=True);save(folder/'stop',{'at':time.time()});return
+        stop(folder,'Operator stop');return
     print(json.dumps(read(folder/'service.json') if (folder/'service.json').exists() else {'status':'not_recorded'},indent=2))
 
 if __name__=='__main__':cli()

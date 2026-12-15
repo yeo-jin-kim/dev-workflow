@@ -61,6 +61,20 @@ class Delivery:
     def __init__(self, project_path, state_dir, seconds=3600, cycles=3, codex='codex'):
         self.project_path, self.dir = project_path.resolve(), state_dir.resolve()
         self.project = json.loads(self.project_path.read_text())
+        if 'console_scope' in self.project:
+            # A generated project cannot become a fresh standalone W1 run.
+            import work_cancellation as cancel
+            import workflow_jobs as jobs
+            scope=cancel.scope()
+            if not scope or self.project['console_scope']!={'path':str(scope['path']),'hash':scope['hash']}:
+                raise ValueError('Original console scope required for delivery')
+            cancel.check()
+            folder,state,_,route,_=jobs.load(self.dir.parent.name)
+            if (self.dir!=folder/'delivery' or state['status']!='running'
+                    or state.get('cancellation')!=self.project['console_scope']
+                    or Path(route['project']).resolve()!=self.project_path):
+                raise ValueError('Only the original running work item may start console delivery')
+            jobs.remaining(state)
         self.root = (ROOT / self.project['root']).resolve()
         self.contract_path = (ROOT / self.project['contract']).resolve()
         self.contract = effective_contract(json.loads(self.contract_path.read_text()))

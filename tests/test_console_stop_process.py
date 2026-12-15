@@ -72,3 +72,14 @@ print('Synthetic Chrome' if '--version' in sys.argv else '<pre id="results">{"st
             v=self.draft();self.approve(v);v=self.app.view(v['id']);self.launch(v);done=self.finish_stop(v)
         scope=c.jobs.status(done['job_id']);branch=self.f.f.cmd('git','branch','--show-current');head=self.f.f.cmd('git','rev-parse','HEAD')
         self.assertEqual(self.f.f.cmd('git','--git-dir',str(self.f.f.remote),'rev-parse','refs/heads/'+branch),head);self.assertFalse((self.f.f.fixture_state/'cihead').exists());self.assertTrue(any(r['action']=='git push' for r in done['stop']['publication_commands']));self.assertEqual(scope['status'],'stopped')
+
+    def test_resident_handoff_detached_root_stops_without_replay(self):
+        import test_console_resident as handoff
+        import resident_service as service
+        handoff.prepare(self)
+        resident=service.activate(self.config,'Synthetic activation')
+        self.assertFalse(resident.tick())
+        self.assertFalse(resident.tick())
+        done=self.finish_stop(self.waiting)
+        self.assertEqual(done['phase'],'stopped')
+        self.assertEqual(sum(e['kind']=='resident_admitted' for e in done['history']),1)
