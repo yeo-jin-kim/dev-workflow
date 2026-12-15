@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[M5 recovery](docs/15-crash-recovery.md) links managed admission, process ownership, publication and completion proof. Synthetic crash tests verify that ambiguous delivery cannot be replayed or accepted. The original charges and 1 managed slot remain reserved. No operating service or external session is enabled.
+
 [M4 integration](docs/14-dependencies-integration.md) checks delivery, code ancestry, exact human decisions and resource leases. A separately approved Work Item combines pinned revisions in an isolated checkout and repeats regression, interaction checks, project validation, CI and review. Tests cover stale refs and clean merges with broken behavior. No target merge, deployment or parallel AI execution is enabled.
 
 [M3.4 synthetic overlap](docs/13-shared-journal.md) exercises 2 supervised workers in temporary Git checkouts. Tests cover contention, sibling failure, stop and loss of termination evidence. Only verified fixture processes can return slots. All charges remain spent. Managed dispatch stays at 1 slot. No AI workers or operating services are enabled.
@@ -660,6 +662,8 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M5 복구](docs/15-crash-recovery.md)는 관리 실행 접수, 프로세스 소유 관계, 게시 및 완료 증거를 연결합니다. 합성 중단 시험으로 불명확한 전달 결과의 재실행과 인수가 차단되는지 확인합니다. 기존 차감과 관리 슬롯 1개의 점유를 유지합니다. 운영 서비스와 외부 세션은 활성화하지 않습니다.
 
 [M4 통합](docs/14-dependencies-integration.md)은 전달, 코드의 조상 관계, 정확한 버전의 사용자 결정과 자원 점유를 확인합니다. 별도 승인된 Work Item에서 고정된 버전을 격리 작업 사본에 결합한 뒤 회귀, 상호작용 검사, 프로젝트 검증, CI와 검토를 다시 진행합니다. 오래된 참조와 병합이 깨끗해도 동작이 깨지는 사례를 시험합니다. 대상 병합, 배포 또는 AI 병렬 실행을 활성화하지 않습니다.
 

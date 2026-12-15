@@ -108,6 +108,7 @@ def allocation_path(key):
 
 def allocation_identity(state):
     identity={k:state[k] for k in ALLOCATION_FIELDS}
+    if 'recovery_version' in state:identity['recovery_version']=state['recovery_version']
     if 'shared_dispatch' in state:identity['shared_dispatch']=state['shared_dispatch']
     if state.get('cancellation') is not None:identity['cancellation']=state['cancellation']
     return identity
@@ -181,9 +182,16 @@ def submit(policy, request, *, deadline=None):
                 if state['deadline']<=time.time() or state['deadline_monotonic']<=time.monotonic():
                     raise TimeoutError('Original console approval expired')
             state['cancellation']={'path':str(scope['path']),'hash':scope['hash']}
-        if dispatch_pin:state['shared_dispatch']=dispatch_pin
+        if dispatch_pin:
+            state['shared_dispatch']=dispatch_pin
+            if state['engine'] in ('delivery', 'quality_delivery'):
+                state['recovery_version']=1
         save(allocation,{'schema_version':1,'identity':allocation_identity(state),'provenance':{'kind':'original_allocation'}},exclusive=True)
-        folder.mkdir(mode=0o700);save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
+        folder.mkdir(mode=0o700)
+        if 'recovery_version' in state:
+            import shared_recovery
+            shared_recovery.archive(folder,state)
+        save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
         return state
 
 
@@ -276,6 +284,12 @@ def status(key):
             except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError):
                 result.update(canRetest=False, reason='Integration source or decision stale / 통합 원본 또는 결정 재확인 필요')
         result['integration'] = lineage(route['integration'], state.get('integration', {}).get('combined'))
+    if 'recovery_version' in state:
+        import shared_recovery
+        recovery = shared_recovery.inspect(folder, state)
+        result['reconciliation'] = recovery
+        if state['status'] == 'awaiting_human_retest' and recovery['phase'] != 'receipt_verified':
+            result.update(canRetest=False, reason='Managed receipt unverified / 관리 실행 영수증 확인 필요')
     return result
 
 
@@ -355,10 +369,24 @@ def run(key):
         raise ValueError('Work item dispatch binding missing or changed')
     if shared.managed() and (recorded['status'] in FINAL or recorded['status']=='stopping'):
         return status(key)
+    if 'recovery_version' in recorded:
+        import shared_recovery
+        shared_recovery.original(folder,recorded)
+        if recorded['status'] != 'queued':
+            raise ValueError('Managed dispatch interrupted, no replay')
     return _dispatch(key,recorded)
 
 
-@shared.route('work', lambda key,recorded: [key,recorded['request_sha256']])
+def _before_charge(seal, key, recorded):
+    if recorded.get('shared_dispatch') != seal:
+        raise ValueError('Original managed ticket required')
+    if 'recovery_version' in recorded:
+        # Exclusive before the charge. Even a lost acknowledgement cannot
+        # turn this direct entry into another attempt.
+        save(location(key)/'admitting.json', {'work':key,'seal':recorded['shared_dispatch']}, exclusive=True)
+
+
+@shared.route('work', lambda key,recorded: [key,recorded['request_sha256']], before_charge=_before_charge)
 def _dispatch(key,recorded):
     folder=location(key)
     shared.work_item(recorded)
@@ -406,8 +434,13 @@ def _run(key):
                   '--job',str(folder/'watchdog.json'),'--parent',str(os.getpid()),'--deadline-monotonic',str(time.monotonic()+left),'--deadline-wall',str(state['deadline']),'--cwd',str(ROOT)]
             code=execute(argv,ROOT,folder/'runner.log',left+5)
             cancel.check()
-            folder,state,_,_,_=load(key)
+            folder,state,_,route,_=load(key)
             if code or state['status'] not in FINAL:checkpoint(folder,state,'budget_exhausted' if time.time()>=state['deadline'] else 'decision_required',reason='Engine failed/interrupted; inspect preserved runner/watchdog evidence')
+            elif 'recovery_version' in state and state['status']=='awaiting_human_retest':
+                import shared_recovery
+                shared_recovery.finish(folder,state)
+                from workflow_job_stage import attach_review_material
+                attach_review_material(state,read(control_file(route['project'],'projects')))
         except __import__('work_cancellation').Cancelled:
             state=read(folder/'state.json');checkpoint(folder,state,'stopping',reason='Goal stop requested; termination confirmation pending');raise
         except (Exception,KeyboardInterrupt) as error:
