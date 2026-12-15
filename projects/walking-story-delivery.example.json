@@ -44,9 +44,9 @@
     "adapter": "ios_simulator",
     "device_required": false,
     "inputs": {
-      ".github/workflows/mobile.yml": "b1d582c312a27c4f6946b93e026644986a70fccf69a893356d1353ca7dd9b3a9",
+      ".github/workflows/mobile.yml": "d7cc85d7ee1ec01b524cd59923e8f6ca0c28d92a0ee891a158751bbd150a6f1f",
       "ci/StorySmoke.swift": "69f047ac9abd8cd7a30f49a0969c2dc6c3758df27a22ea236a5128f793ae309e",
-      "ci/add_ui_target.rb": "3c002fbf548fbcac2c2a97b272192b61d7de6fff872e43ecaf213fdd138c72ad",
+      "ci/add_ui_target.rb": "9d8df0e0372715f4e6884135045bead92da285110744bc84831f361d62e13cc7",
       "ci/ios_check.py": "6ea67b04979c57ea85efebeea0a584688cd394fe7d2cee18098fb92db96faee9",
       "mobile/package-lock.json": "f17767cfc8d9564097d844e979aa4031ace3a2638f67a8887d39f9f90a107880",
       "mobile/package.json": "7508114c200baf7d59efc65657d8665e3dbb411e85871471a7ec4671447fa903",

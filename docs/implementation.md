@@ -1,7 +1,7 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
-[M2.1](11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. Native execution and mobile CI remain unverified. Activation is disabled.
+[M2.1](11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487, including Release Simulator UI. Local CoreSimulator remains unavailable. Activation is disabled.
 
 2026-12-15 · [W4/W5 M0](09-w4-w5-baseline.md) records separate main and feature baselines, test limits and draft contracts. The owner accepted M0. [M1](10-project-registration.md) adds disabled registration and project-scoped review. Local registration and synthetic review passed. Network-bound tests require CI. No live pilot.
 
@@ -1194,7 +1194,7 @@ The goal console supports an operator-owned `--goals-registry` and a CoRA/dev-wo
 <!-- document-language: ko -->
 # 한국어 번역
 
-[M2.1](11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 네이티브 실행과 모바일 CI는 미확인이다. 활성화는 보류한다.
+[M2.1](11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 2855487의 [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 Release 시뮬레이터 UI까지 통과했다. 로컬 CoreSimulator는 여전히 접근할 수 없다. 활성화는 보류한다.
 
 # 컨트롤러 분리 구현 기록
 

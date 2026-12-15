@@ -1,7 +1,7 @@
 <!-- document-language: en -->
 # W4 M2.1 · Mandatory project validation
 
-The disabled [delivery example](../projects/walking-story-delivery.example.json) targets Walking Story d0946c08b9333399230eb5ce37cf7532d7263150 on workflow/m2-mobile-ci. Keep the M1 registration and its blockers intact. The example is a separate console profile. Its ceilings do not grant a task. Never enable it for device work.
+The disabled [delivery example](../projects/walking-story-delivery.example.json) targets Walking Story 2855487da0b7ad72d86bdd083b6e266bdff74edc on workflow/m2-mobile-ci. Keep the M1 registration and its blockers intact. The example is a separate console profile. Its ceilings do not grant a task. Never enable it for device work.
 
 ## Delivery and verification
 
@@ -12,7 +12,7 @@ The disabled [delivery example](../projects/walking-story-delivery.example.json)
 
 ## Activation decision
 
-The synthetic delivery test uses local fake services. Local typecheck, lint, 129 direct Node tests, prebuild and UI scheme generation succeeded. The npm test wrapper could not open its IPC socket. CoreSimulator access was denied. Native build, UI execution and remote Mobile checks remain unverified. The javascript push job is required on each candidate. The separate simulator job runs on setup branch pushes or manual dispatch. Local native verification remains mandatory.
+The synthetic delivery test uses local fake services. Local typecheck, lint, 129 direct Node tests, prebuild and UI scheme generation succeeded. The npm test wrapper could not open its IPC socket. CoreSimulator access was denied. After an empty XCTest product name caused duplicate outputs, the harness set PRODUCT_NAME to StorySmokeTests. [Mobile checks #4](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487 with javascript (52s) and simulator (16m 57s), including the Release build and relaunch test. GitHub lists simulator-evidence with SHA-256 fdac89302d292ea3153d51bbdf584201c864c6a6c5d770f3388d617a783f43b1. This run covers the harness on the setup branch only. The javascript push job is required on each candidate. The separate simulator job runs on setup branch pushes or manual dispatch. Local native verification remains mandatory.
 
 Before M2.2, review both branches independently, confirm native results and exact-head CI, ensure the trusted workflow is active on the default branch and recheck the clean target and protected inputs. Obtain a revision-bound guide, task scope, device classification and time/cycle approval. Keep Foundation Models, hardware audio and sensor behavior on hold for physical-device evidence. No merge, deployment, live feature or W5 authorization.
 
@@ -21,7 +21,7 @@ Before M2.2, review both branches independently, confirm native results and exac
 
 # W4 M2.1 · 프로젝트별 필수 검증
 
-비활성 [전달 예시](../projects/walking-story-delivery.example.json)는 Walking Story의 workflow/m2-mobile-ci 브랜치 d0946c08b9333399230eb5ce37cf7532d7263150을 대상으로 한다. M1 등록과 차단 사유는 유지한다. 예시는 별도 콘솔 프로필이다. 상한값은 작업 권한을 부여하지 않는다. 실기기 작업에는 활성화하지 않는다.
+비활성 [전달 예시](../projects/walking-story-delivery.example.json)는 Walking Story의 workflow/m2-mobile-ci 브랜치 2855487da0b7ad72d86bdd083b6e266bdff74edc을 대상으로 한다. M1 등록과 차단 사유는 유지한다. 예시는 별도 콘솔 프로필이다. 상한값은 작업 권한을 부여하지 않는다. 실기기 작업에는 활성화하지 않는다.
 
 ## 전달 및 검증
 
@@ -32,6 +32,6 @@ Before M2.2, review both branches independently, confirm native results and exac
 
 ## 활성화 판단
 
-합성 전달 테스트는 로컬 모의 서비스를 사용한다. 로컬 타입 검사, 린트, Node 직접 테스트 129개, prebuild와 UI 스킴 생성에 성공했다. npm test 래퍼에서 IPC 소켓을 열 수 없었다. CoreSimulator 접근이 거부됐다. 네이티브 빌드, UI 실행과 원격 Mobile checks는 미확인이다. 모든 후보에 javascript push 작업이 필수다. 별도 simulator 작업은 설정 브랜치 push 또는 수동 요청 시 실행한다. 로컬 네이티브 검증도 필수다.
+합성 전달 테스트는 로컬 모의 서비스를 사용한다. 로컬 타입 검사, 린트, Node 직접 테스트 129개, prebuild와 UI 스킴 생성에 성공했다. npm test 래퍼에서 IPC 소켓을 열 수 없었다. CoreSimulator 접근이 거부됐다. XCTest 제품 이름 누락으로 출력 경로가 중복되어 검증 도구에서 PRODUCT_NAME을 StorySmokeTests로 지정했다. 2855487의 [Mobile checks #4](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 javascript(52초)와 Release 빌드 및 재실행 검사를 포함한 simulator(16분 57초)가 통과했다. GitHub에 표시된 simulator-evidence의 SHA-256은 fdac89302d292ea3153d51bbdf584201c864c6a6c5d770f3388d617a783f43b1이다. 이 실행은 설정 브랜치의 검증 도구에 한정된다. 모든 후보에 javascript push 작업이 필수다. 별도 simulator 작업은 설정 브랜치 push 또는 수동 요청 시 실행한다. 로컬 네이티브 검증도 필수다.
 
 M2.2 전에 두 브랜치를 독립 검토하고 네이티브 결과와 해당 커밋의 CI를 확인한다. 기본 브랜치에서 신뢰하는 워크플로가 활성화됐는지 확인하고 깨끗한 대상과 보호 입력을 재점검한다. 리비전에 연결된 안내서, 작업 범위, 기기 필요 여부와 시간·주기 승인을 확보한다. Foundation Models, 하드웨어 오디오, 센서 동작은 실기기 근거 확보까지 보류한다. 병합·배포·실제 기능 작업·W5 권한은 없다.
