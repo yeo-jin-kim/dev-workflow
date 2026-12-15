@@ -9,7 +9,7 @@ import human_review
 import work_cancellation as cancel
 
 STOPPING={'stop_requested','stopping'}
-ACTIVE={'planning','executing'}|STOPPING
+ACTIVE={'planning','awaiting_resident','executing'}|STOPPING
 _LAUNCHED={}
 
 def text(value,limit=8000):
@@ -19,6 +19,8 @@ def text(value,limit=8000):
 def profile(path):
     path=control_file(str(path),'projects');p=read(path)
     if p.get('schema_version')!=1 or p.get('enabled') is not True:raise ValueError('Console project is not enabled / 프로젝트 설정이 필요합니다')
+    if p.get('execution_dispatch','direct') not in ('direct','resident'):
+        raise ValueError('Unknown console execution dispatcher')
     root=(jobs.ROOT/p['target']).resolve()
     if root==jobs.ROOT or root in jobs.ROOT.parents or jobs.ROOT in root.parents:raise ValueError('Separate target required')
     for name,low,high in [('max_seconds',60,3600),('max_cycles',1,5),('planning_seconds',30,600)]:
@@ -139,8 +141,16 @@ class Console:
     def view(self,key):
         _,recorded,_=self.load(key);owned=_LAUNCHED.get(recorded.get('claim'))
         if owned is not None and owned.poll() is not None:_LAUNCHED.pop(recorded['claim'],None)
+        if recorded['phase']=='awaiting_resident':
+            from console_resident import reconcile_wait
+            reconcile_wait(self,key,recorded)
         self.reconcile_stop(key)
         folder,s,events=self.load(key);value={k:s.get(k) for k in ['id','goal','phase','revision','plan','draft_hash','context','created_at','updated_at','reason','job_id','request','result','stop']}
+        if self.cfg.get('execution_dispatch')=='resident':
+            value['execution_dispatch']='resident'
+            if s['phase']=='awaiting_resident':
+                value['console_goal']={'profile':str(self.path.relative_to(jobs.ROOT)), 'goal_id':key,
+                                       'claim':s['claim'], 'scope_sha256':s['cancel_scope_hash']}
         if s['phase'] in {'planning','executing'}:
             receipt=folder/(s['claim']+'.process.json')
             if receipt.exists():
@@ -226,12 +236,20 @@ class Console:
             check_context(self.path,s['context'])
             if self.validate_plan(read(folder/('plan-'+str(s['revision'])+'.json')))!=s['plan']:raise ValueError('Draft artifact changed')
             if s['context']['baseline']['inherited_commits'] and not data['include_inherited']:raise ValueError('Explicitly approve publication of inherited baseline commits / 기존 변경의 후보 게시 포함 여부를 확인하세요')
+            if jobs.sha(self.cfg)!=s['context']['profile_sha256']:raise ValueError('Restart the console after a profile change')
+            resident=self.cfg.get('execution_dispatch')=='resident'
+            if resident:
+                from console_resident import runtime
+                pinned=runtime(probe=True)
             now,mono=time.time(),time.monotonic()
             s['approval']={'draft_hash':s['draft_hash'],'at':now,'monotonic':mono,'deadline':now+s['request']['seconds'],'monotonic_deadline':mono+s['request']['seconds'],'include_inherited':data['include_inherited'],'reference':'Owner approved this exact displayed goal contract using the private operator capability in the local console; account identity is not asserted'}
-            s['phase']='executing';s['claim']=uuid.uuid4().hex
+            if resident:s['approval']['resident_runtime']=pinned
+            s['phase']='awaiting_resident' if resident else 'executing'
+            s['claim']=uuid.uuid4().hex
             s['cancel_scope'],s['cancel_scope_hash']=cancel.prepare(jobs.ROOT,folder,s,'run')
             self.record(folder,s,'execution_approved',dict(s['approval'],claim=s['claim']))
-        self.launch(key,'run',s['claim']);return self.view(key)
+        if not resident:self.launch(key,'run',s['claim'])
+        return self.view(key)
     def acknowledge_stop(self,folder,claim):
         with lock(folder/'action.lock'):
             _,state,_=self.load(folder.name)
@@ -252,7 +270,11 @@ class Console:
                 if state.get('cancel_scope_hash')!=data['binding']:raise ValueError('Execution identity changed')
                 if not state.get('stop'):
                     if state['phase'] not in ACTIVE:raise ValueError('Goal already finished; no stop applied')
-                    receipt=cancel.request(bound,reason);state.update(phase='stop_requested',stop=receipt,reason='Stop requested; current admitted command may finish / 중지 요청됨·이미 시작한 명령의 안전 종료 대기')
+                    receipt=cancel.request(bound,reason)
+                    if state['phase']=='awaiting_resident':
+                        from console_resident import prove_unstarted
+                        prove_unstarted(folder,state,bound)
+                    state.update(phase='stop_requested',stop=receipt,reason='Stop requested; current admitted command may finish / 중지 요청됨·이미 시작한 명령의 안전 종료 대기')
                     self.record(folder,state,'stop_requested',receipt)
         return self.view(key)
     def reconcile_stop(self,key):
@@ -309,6 +331,12 @@ class Console:
         return self.create({'goal':text(s['goal']+'\nFollow-up direction / 후속 지시: '+instruction),'seconds':s['request']['seconds'],'cycles':s['request']['cycles'],'client_id':data['client_id']},parent={'goal_id':key,'directions':s['directions']+[{'instruction':instruction,'answers':{}}]})
 
     def launch(self,key,operation,claim):
+        _,state,_=self.load(key)
+        if operation=='run' and ('resident_runtime' in state.get('approval',{}) or self.cfg.get('execution_dispatch')=='resident'):
+            raise ValueError('This approval requires resident admission')
+        self._launch(key,operation,claim)
+
+    def _launch(self,key,operation,claim):
         folder=self.folder(key);receipt=folder/(claim+'.process.json')
         if receipt.exists():raise ValueError('Launch receipt already exists; no duplicate launch')
         _,state,_=self.load(key);bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
@@ -434,6 +462,9 @@ class Console:
                 elif operation=='run':
                     if not s.get('approval') or s['approval']['draft_hash']!=s['draft_hash']:raise ValueError('No exact contract approval')
                     import bounded_clock
+                    if 'resident_runtime' in s['approval']:
+                        from console_resident import verify_child
+                        verify_child(folder,s)
                     approved=s['approval'];bounded_clock.remaining(approved['at'],approved['monotonic'],approved['deadline'],approved['monotonic_deadline'],folder/'approval-clock.json')
                     from workflow_job_stage import target_lock
                     with target_lock(self.target):

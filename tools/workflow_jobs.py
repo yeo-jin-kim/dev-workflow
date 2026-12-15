@@ -145,6 +145,12 @@ def submit(policy, request, *, deadline=None):
         if scope:
             goal=scope['value']['goal_id'];expected_policy=(ROOT/'projects/.local'/('console-'+goal+'-policy.json')).resolve()
             if scope['value']['operation']!='run' or path!=expected_policy or request['incidentId']!='console-'+goal:raise ValueError('Cancellation scope does not own this allocation')
+            if 'resident_approval' in scope['value']:
+                wall,monotonic=scope['value']['resident_deadlines']
+                state['deadline']=min(state['deadline'],wall)
+                state['deadline_monotonic']=min(state['deadline_monotonic'],monotonic)
+                if state['deadline']<=time.time() or state['deadline_monotonic']<=time.monotonic():
+                    raise TimeoutError('Original console approval expired')
             state['cancellation']={'path':str(scope['path']),'hash':scope['hash']}
         save(allocation,{'schema_version':1,'identity':allocation_identity(state),'provenance':{'kind':'original_allocation'}},exclusive=True)
         folder.mkdir(mode=0o700);save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
@@ -299,7 +305,15 @@ def run(key):
     binding=recorded.get('cancellation')
     if not binding:return _run(key)
     import work_cancellation as cancel
+    inherited=os.environ.get(cancel.ENV)
     with cancel.bound(binding['path'],binding['hash']):
+        scope=cancel.scope()
+        if 'resident_approval' in scope['value']:
+            claim=scope['value']['claim']
+            receipt=read(scope['folder']/(claim+'.process.json'))
+            if (not inherited or json.loads(inherited)!=binding
+                    or (receipt.get('pid'),receipt.get('claim'),receipt.get('operation'))!=(os.getpid(),claim,'run')):
+                raise ValueError('Only the admitted console process may dispatch this work item')
         try:return _run(key)
         except cancel.Cancelled:
             with lock(folder/'dispatch.lock'):

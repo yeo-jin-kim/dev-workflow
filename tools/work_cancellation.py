@@ -14,6 +14,9 @@ def save(path,value,exclusive=False):
 def prepare(root,folder,state,operation):
     claim=state['claim'];path=folder/(claim+'.scope.json')
     value={'version':1,'root':str(root),'goal_id':state['id'],'profile':state['profile_path'],'claim':claim,'revision':state['revision'],'draft_hash':state.get('draft_hash'),'operation':operation}
+    if operation=='run' and 'resident_runtime' in state.get('approval',{}):
+        value['resident_approval']=sha(state['approval'])
+        value['resident_deadlines']=[state['approval']['deadline'],state['approval']['monotonic_deadline']]
     save(path,value,exclusive=True);return str(path),sha(value)
 def scope(path=None,expected=None):
     if path is None:
