@@ -1,7 +1,7 @@
 <!-- document-language: en -->
 # W4 M2.1 · Mandatory project validation
 
-The disabled [delivery example](../projects/walking-story-delivery.example.json) targets Walking Story 2855487da0b7ad72d86bdd083b6e266bdff74edc on workflow/m2-mobile-ci. Keep the M1 registration and its blockers intact. The example is a separate console profile. Its ceilings do not grant a task. Never enable it for device work.
+The disabled [delivery example](../projects/walking-story-delivery.example.json) originally targeted Walking Story 2855487da0b7ad72d86bdd083b6e266bdff74edc on workflow/m2-mobile-ci. Keep the M1 registration and its blockers intact. The example is a separate console profile. Its ceilings do not grant a task. Never enable it for device work.
 
 ## Delivery and verification
 
@@ -16,12 +16,20 @@ The synthetic delivery test uses local fake services. Local typecheck, lint, 129
 
 Before M2.2, review both branches independently, confirm native results and exact-head CI, ensure the trusted workflow is active on the default branch and recheck the clean target and protected inputs. Obtain a revision-bound guide, task scope, device classification and time/cycle approval. Keep Foundation Models, hardware audio and sensor behavior on hold for physical-device evidence. No merge, deployment, live feature or W5 authorization.
 
+## M2.2 · Disabled preflight on 2026-12-15
+
+Compared with `4793dcc`, [Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/62e25c8cc0998013e244a3afdaec44b8ef0d4609) adds `expo-image-manipulator` (~58.0.16, locked at 58.0.16) to the manifest and lockfile for export. The Expo SDK version map agrees. The package uses the existing image loader. No script, override, other locked package, CI file or verification harness changed among the protected inputs. Update only those two hashes together in the controller policy and disabled example. Keep all seven mandatory. A changed input must fail before the probe. Review future dependency changes individually and never regenerate pins automatically.
+
+The current Mac could list iOS 26.3 and run `python -I ci/ios_check.py probe` for iPhone 17. A disposable source archive passed typecheck, 149 tests and lint after installing with lifecycle scripts disabled and running the reviewed project postinstall explicitly. [Main push CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49528172772) passed javascript and skipped simulator. These checks do not establish a Release build, XCTest result or feature acceptance.
+
+For macOS processes exchanging monotonic deadlines, use the same tested interpreter for parent and child. On this host Python 3.9.6 rejected cross-process clock samples. Python 3.13.13 passed the process-stop checks. Preserve the original clock guards. Check noninteractive `git ls-remote origin refs/heads/main`, repository identity, Git author configuration and active push CI in the intended environment. Keep credentials outside tracked files. Repeat [disabled registration](10-project-registration.md) on a clean current base. Registration alone cannot activate delivery, authorize a task or reset a deadline.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
 # W4 M2.1 · 프로젝트별 필수 검증
 
-비활성 [전달 예시](../projects/walking-story-delivery.example.json)는 Walking Story의 workflow/m2-mobile-ci 브랜치 2855487da0b7ad72d86bdd083b6e266bdff74edc을 대상으로 한다. M1 등록과 차단 사유는 유지한다. 예시는 별도 콘솔 프로필이다. 상한값은 작업 권한을 부여하지 않는다. 실기기 작업에는 활성화하지 않는다.
+비활성 [전달 예시](../projects/walking-story-delivery.example.json)는 Walking Story의 workflow/m2-mobile-ci 브랜치 2855487da0b7ad72d86bdd083b6e266bdff74edc을 처음 대상으로 삼았다. M1 등록과 차단 사유는 유지한다. 예시는 별도 콘솔 프로필이다. 상한값은 작업 권한을 부여하지 않는다. 실기기 작업에는 활성화하지 않는다.
 
 ## 전달 및 검증
 
@@ -35,3 +43,11 @@ Before M2.2, review both branches independently, confirm native results and exac
 합성 전달 테스트는 로컬 모의 서비스를 사용한다. 로컬 타입 검사, 린트, Node 직접 테스트 129개, prebuild와 UI 스킴 생성에 성공했다. npm test 래퍼에서 IPC 소켓을 열 수 없었다. CoreSimulator 접근이 거부됐다. XCTest 제품 이름 누락으로 출력 경로가 중복되어 검증 도구에서 PRODUCT_NAME을 StorySmokeTests로 지정했다. 2855487의 [Mobile checks #4](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 javascript(52초)와 Release 빌드 및 재실행 검사를 포함한 simulator(16분 57초)가 통과했다. GitHub에 표시된 simulator-evidence의 SHA-256은 fdac89302d292ea3153d51bbdf584201c864c6a6c5d770f3388d617a783f43b1이다. 이 실행은 설정 브랜치의 검증 도구에 한정된다. 모든 후보에 javascript push 작업이 필수다. 별도 simulator 작업은 설정 브랜치 push 또는 수동 요청 시 실행한다. 로컬 네이티브 검증도 필수다.
 
 M2.2 전에 두 브랜치를 독립 검토하고 네이티브 결과와 해당 커밋의 CI를 확인한다. 기본 브랜치에서 신뢰하는 워크플로가 활성화됐는지 확인하고 깨끗한 대상과 보호 입력을 재점검한다. 리비전에 연결된 안내서, 작업 범위, 기기 필요 여부와 시간·주기 승인을 확보한다. Foundation Models, 하드웨어 오디오, 센서 동작은 실기기 근거 확보까지 보류한다. 병합·배포·실제 기능 작업·W5 권한은 없다.
+
+## M2.2 · 2026-12-15 비활성 사전 검증
+
+`4793dcc` 대비 [Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/62e25c8cc0998013e244a3afdaec44b8ef0d4609)에서 내보내기를 위해 패키지 명세와 잠금 파일에 `expo-image-manipulator`(~58.0.16, 고정 버전 58.0.16)를 추가했다. Expo SDK 버전 목록과 일치한다. 이 패키지는 기존 이미지 로더를 사용한다. 보호 입력 중 스크립트, 버전 재정의, 다른 잠금 패키지, CI 파일과 검증 도구에는 변경이 없다. 컨트롤러 정책과 비활성 예제에서 이 두 해시만 함께 갱신한다. 일곱 개 모두 필수로 유지한다. 입력 변경은 도구 검사 전에 차단해야 한다. 이후 의존성 변경도 개별 검토하고 해시를 자동으로 다시 생성하지 않는다.
+
+현재 Mac에서 iOS 26.3 목록을 조회하고 iPhone 17을 대상으로 `python -I ci/ios_check.py probe`를 실행했다. 일회용 소스 아카이브에 설치 단계 스크립트를 비활성화한 채 의존성을 설치한 뒤 검토한 프로젝트 postinstall을 명시적으로 실행했다. 타입 검사, 테스트 149개와 린트가 통과했다. [main push CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49528172772)에서 javascript는 통과했고 simulator는 생략했다. 이 검사로 Release 빌드, XCTest 결과나 기능 수락을 입증할 수 없다.
+
+macOS에서 단조 시계 기준 기한을 공유하는 부모와 자식 프로세스에 동일한 검증된 인터프리터를 사용한다. 이 환경의 Python 3.9.6은 프로세스 간 시간 표본을 거부했다. Python 3.13.13은 프로세스 중단 검사를 통과했다. 기존 시계 보호 로직은 유지한다. 실제 사용할 환경에서 비대화형 `git ls-remote origin refs/heads/main`, 저장소 식별 정보, Git 작성자 설정과 push CI 활성 상태를 검사한다. 인증 정보는 추적 파일 밖에 둔다. 깨끗한 최신 기준에서 [비활성 등록](10-project-registration.md)을 다시 수행한다. 등록만으로 전달을 활성화하거나 작업을 승인하거나 기한을 초기화할 수 없다.

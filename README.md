@@ -1,7 +1,9 @@
 <!-- document-language: en -->
 # dev-workflow
 
-[M2.1](docs/11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487, including Release Simulator UI. Local CoreSimulator remains unavailable. Activation is disabled.
+[M2.2 preflight](docs/11-validation-adapters.md) updates two reviewed package hashes for Walking Story main at `62e25c8`. The local Simulator tool probe passed. The delivery example remains disabled. No pilot, service or new allowance is authorized.
+
+[M2.1](docs/11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487, including Release Simulator UI. Local CoreSimulator was unavailable during M2.1. Activation is disabled.
 
 [W4/W5 architecture baseline and draft contracts](docs/09-w4-w5-baseline.md) · [M1 registration](docs/10-project-registration.md) is available for dry preparation. Mobile delivery and parallel execution remain disabled.
 
@@ -643,7 +645,9 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 <!-- document-language: ko -->
 # 한국어 번역
 
-[M2.1](docs/11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 2855487의 [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 Release 시뮬레이터 UI까지 통과했다. 로컬 CoreSimulator는 여전히 접근할 수 없다. 활성화는 보류한다.
+[M2.2 사전 검증](docs/11-validation-adapters.md)에서 Walking Story main `62e25c8`의 패키지 해시 두 개를 검토하고 갱신했다. 로컬 시뮬레이터 도구 검사는 통과했다. 전달 예시는 비활성 상태다. 파일럿, 서비스, 새 실행 한도를 승인하지 않는다.
+
+[M2.1](docs/11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 2855487의 [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 Release 시뮬레이터 UI까지 통과했다. M2.1 당시 로컬 CoreSimulator에 접근할 수 없었다. 활성화는 보류한다.
 
 # dev-workflow
 

@@ -48,8 +48,8 @@
       "ci/StorySmoke.swift": "69f047ac9abd8cd7a30f49a0969c2dc6c3758df27a22ea236a5128f793ae309e",
       "ci/add_ui_target.rb": "9d8df0e0372715f4e6884135045bead92da285110744bc84831f361d62e13cc7",
       "ci/ios_check.py": "6ea67b04979c57ea85efebeea0a584688cd394fe7d2cee18098fb92db96faee9",
-      "mobile/package-lock.json": "f17767cfc8d9564097d844e979aa4031ace3a2638f67a8887d39f9f90a107880",
-      "mobile/package.json": "7508114c200baf7d59efc65657d8665e3dbb411e85871471a7ec4671447fa903",
+      "mobile/package-lock.json": "de98b3fa37a9e7d0c683c07ad664e455b7139b7d10347a13d3ee67f1606d9e8f",
+      "mobile/package.json": "fbb04a69376ad10b1dfe600d8ffff523d470ea12e68b7ccb909410717c30a1ff",
       "mobile/scripts/patch-expo-jsi.cjs": "f8969f8bef498a74c3afdaf5b4e4c50efde1037cd32cc79909652327ce57270a"
     }
   }

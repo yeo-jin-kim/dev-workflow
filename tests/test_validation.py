@@ -108,6 +108,26 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.adapter.preflight(self.d)
 
+    def test_protected_inputs_block_drift_before_any_probe(self):
+        expected = {
+            '.github/workflows/mobile.yml', 'ci/StorySmoke.swift', 'ci/add_ui_target.rb',
+            'ci/ios_check.py', 'mobile/package-lock.json', 'mobile/package.json',
+            'mobile/scripts/patch-expo-jsi.cjs',
+        }
+        self.assertEqual(set(self.spec['policy']['inputs']), expected)
+        self.setup_delivery()
+        with patch.object(self.d.recorder, 'command') as command:
+            self.adapter.protect(self.d.root, self.project)
+            for name in sorted(expected):
+                with self.subTest(name=name):
+                    path = self.d.root / name
+                    original = path.read_bytes()
+                    path.write_bytes(original + b' ')
+                    with self.assertRaisesRegex(ValueError, 'changed protected mobile input'):
+                        self.adapter.preflight(self.d)
+                    path.write_bytes(original)
+            command.assert_not_called()
+
     def test_tamper(self):
         self.seal()
         for name in ['build.log','unit.log','tests.log','summary.log','smoke.xcresult/Data/a','tools.json']:
