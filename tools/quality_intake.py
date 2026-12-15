@@ -1,4 +1,5 @@
 """Loopback-only, durable review-note intake for fixed quality policies."""
+import shared_dispatch as shared
 import hashlib
 import hmac
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -80,7 +81,9 @@ class Intake:
         if plan_hash(q.read(self.folder/'trial/plan.json'))!=self.plan['plan_digest']:raise ValueError('Reviewed plan changed.')
         if manifest(Path(self.cfg['target']))['digest']!=self.source:raise ValueError('Target code changed; refresh review binding.')
 
+    @shared.route('quality-audit', lambda self,notes: [str(self.policy),notes])
     def accept(self, notes):
+        shared.check(target=self.cfg['target'])
         if not isinstance(notes,dict) or notes.get('schemaVersion')!=1:raise ValueError('Expected schemaVersion 1.')
         if notes.get('decision')!='changes_requested':raise ValueError('Choose changes_requested to request a repair. Approval/application is not supported here.')
         if notes.get('planDigest')!=self.plan['plan_digest']:raise ValueError('Stale or wrong plan digest; refresh the review.')
@@ -167,7 +170,9 @@ class Intake:
         if r['policy_hash']!=self.policy_hash or r['review_folder']!=str(self.folder):raise ValueError('Request belongs to a different review.')
         return r
 
+    @shared.route('quality-intake', lambda self,key: [str(self.policy),key])
     def process(self,key):
+        shared.check(target=self.cfg['target'])
         path=self.queue/(key+'.json')
         with lock(self.queue/(key+'.lock')):
             r=self.get(key)

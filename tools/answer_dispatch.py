@@ -1,4 +1,5 @@
 """Trusted adapter from a web review record to the bounded W2/W1 code runner."""
+import shared_dispatch as shared
 import argparse
 import copy
 import time
@@ -7,6 +8,7 @@ import review_intake as intake
 from development_loop import save
 
 
+@shared.route('answer', lambda notes,policy,output,deadline=None: [notes,str(policy),shared.path_id(output)])
 def dispatch(notes,policy,output,deadline=None):
     output=Path(output).resolve();output.mkdir(parents=True,exist_ok=False,mode=0o700)
     document={'schemaVersion':1,'records':[notes['reviewRecord']]}
@@ -18,6 +20,7 @@ def dispatch(notes,policy,output,deadline=None):
     if revalidate and intake.git(target,'status','--porcelain'):raise ValueError('Current replay target is dirty; preserve candidate and request a decision.')
     selected=output/'selected-baseline.json';intake.durable(selected,record,exclusive=True)
     from review_replay_gate import replay
+    shared.check(target=target)
     baseline=output/'baseline';baseline.mkdir(mode=0o700)
     save(output/'receipt.json',{'phase':'revalidating' if revalidate else 'replaying','original_commit':record['context']['frontendCommit'],'merge_authorized':False})
     command=[a.replace('{review}',str(selected)).replace('{evidence}',str(baseline)) for a in cfg['replay_check']]

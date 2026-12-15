@@ -3,6 +3,7 @@
 No model override, publication, budget renewal or automatic expected-label creation.
 Only call through a trusted protocol policy. Output schema/contract are controller owned.
 """
+import shared_dispatch as shared
 import argparse
 import json
 from pathlib import Path
@@ -12,10 +13,12 @@ from development_loop import digest, save
 ROOT=Path(__file__).resolve().parents[1]
 
 
+@shared.route('agent', lambda stage,target,packet,output,contract,executable='codex': [stage,str(output)])
 def invoke(stage,target,packet,output,contract,executable='codex'):
     target,output=Path(target).resolve(),Path(output).resolve()
     if target==ROOT or ROOT in target.parents or target in ROOT.parents:raise ValueError('Disjoint target required')
     if not output.is_relative_to(ROOT/'.local'):raise ValueError('Private controller evidence directory required')
+    shared.check(target=target)
     output.mkdir(parents=True,exist_ok=True)
     if (output/'agent-result.json').exists():raise ValueError('Agent evidence is immutable')
     source=digest(target)
@@ -31,7 +34,7 @@ def invoke(stage,target,packet,output,contract,executable='codex'):
     argv=[executable,'exec','-C',str(target),'-s','workspace-write' if stage=='repair' else 'read-only','--output-schema',str(ROOT/'schemas'/('quality-'+stage+'.schema.json')),'-o',str(result),'-']
     # Inherit the protocol's process group so its deadline can terminate this adapter and CLI.
     with (output/'agent.log').open('w') as log:
-        process=subprocess.run(argv,input=prompt,text=True,stdout=log,stderr=subprocess.STDOUT)
+        process=subprocess.run(argv,input=prompt,text=True,stdout=log,stderr=subprocess.STDOUT,timeout=shared.command_timeout())
     if process.returncode or not result.is_file():raise ValueError('Agent did not produce schema-bound evidence')
     if stage!='repair' and digest(target)!=source:raise ValueError('Read-only agent changed target')
     value=json.loads(result.read_text())

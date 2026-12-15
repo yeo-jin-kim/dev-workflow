@@ -1,9 +1,11 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[M3.3 dispatch checks](docs/13-shared-journal.md) connect existing launchers to a single pinned reservation in isolated fixtures. Tests cover parent receipts, stop, expiry and rejected retries. Configuration is absent by default. Existing grants and limits stay in force. Parallel workers and operating services remain outside this stage.
+
 [M3.2 reservations](docs/13-shared-journal.md) account for shared seconds, cycles, slots and resources under the journal lock. Synthetic tests cover races, expiry, cancellation and interrupted writes. No dispatch or live limits are enabled.
 
-[M3.1 shared identity](docs/13-shared-journal.md) binds approved task aliases across controller copies. Temporary tests cover duplicate grants, drift and journal loss. The helper is inactive and leaves existing launchers and approvals unchanged.
+[M3.1 shared identity](docs/13-shared-journal.md) binds approved task aliases across controller copies. Temporary tests cover duplicate grants, drift and journal loss. This stage introduced no launcher or approval changes.
 
 The [stage merge policy](AGENTS.md) authorizes the maintainer to fast-forward verified, policy-preserving controller changes after local checks, independent review and exact-commit push CI. Verify main CI after each stage. Target merges and live operations retain separate approval requirements.
 
@@ -653,9 +655,11 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 <!-- document-language: ko -->
 # 한국어 번역
 
+[M3.3 실행 검사](docs/13-shared-journal.md)는 격리 시험에서 기존 실행 경로를 고정된 단일 예약에 연결합니다. 상위 프로세스 영수증, 중지, 만료와 재시도 차단을 시험합니다. 기본 상태에서는 설정이 없으며 기존 승인과 한도가 유지됩니다. 병렬 작업자 실행과 운영 서비스는 이번 단계에서 제외합니다.
+
 [M3.2 예약](docs/13-shared-journal.md) 기능은 저널 잠금 아래 공유 시간, 주기, 슬롯과 자원을 계산합니다. 경합, 만료, 중지와 쓰기 중단을 모의 시험했습니다. 실행이나 운영 한도를 활성화하지 않습니다.
 
-[M3.1 공유 식별](docs/13-shared-journal.md) 기능은 컨트롤러 사본 간에 승인된 작업 별칭을 연결합니다. 임시 환경에서 승인 중복, 입력 변경과 저널 유실을 시험했습니다. 보조 기능은 비활성이며 기존 실행 경로와 승인에 변화가 없습니다.
+[M3.1 공유 식별](docs/13-shared-journal.md) 기능은 컨트롤러 사본 간에 승인된 작업 별칭을 연결합니다. 임시 환경에서 승인 중복, 입력 변경과 저널 유실을 시험했습니다. 이 단계에서는 기존 실행 경로와 승인을 변경하지 않았습니다.
 
 [단계별 병합 정책](AGENTS.md)에 따라 유지보수 담당자는 기존 정책을 유지하는 컨트롤러 변경을 로컬 검사, 독립 검토와 해당 커밋의 푸시 CI 통과 후 fast-forward로 병합한다. 단계마다 main CI를 확인한다. 대상 저장소 병합과 실제 운영 작업은 별도 승인 요건을 유지한다.
 

@@ -3,7 +3,7 @@
 
 ## M3.1 · Identity
 
-[W5](../contracts/dev-workflow/W5-parallel-development.md) planning follows the owner's M2 acceptance. The owner approved inactive M3.1 and M3.2 helpers on 2026-12-16. No launcher imports this module. Existing W1–W3 grants, deadlines, journals and evidence remain in place. Parallel dispatch, new limits and service activation remain unapproved.
+[W5](../contracts/dev-workflow/W5-parallel-development.md) planning follows the owner's M2 acceptance. The owner approved inactive M3.1 and M3.2 helpers on 2026-12-16. Those stages did not connect launchers. Existing W1–W3 grants, deadlines, journals and evidence remain in place. Parallel dispatch, new limits and service activation remain unapproved.
 
 - Only a trusted operator may provision a new private directory outside the complete checkout inventory. Keep the returned `Root` pin in trusted configuration outside the directory. Every controller copy must use exactly that pin. Never initialize from a request, retry, missing pin or failed read.
 - Supply `Binding` from already verified approval inputs. Use stable per-task allocation and original grant references, project-scoped task and incident names, plan identity and SHA-256 digests of request, scope, baseline, controller, policy and limits. A grant reference identifies one approved allocation within a parent grant. Bind the allowed aliases in advance. Keep session, attempt, branch and checkout observations in the existing subordinate records. Copies and path names cannot issue new identifiers.
@@ -12,12 +12,24 @@
 
 ## M3.2 · Reservation
 
-The inactive helper in `tools/shared_reservation.py` accepts a projection of previously verified authority. Supply the complete `Terms` digest as the limits binding. Freeze the original wall and monotonic origins and deadlines, seconds and cycles for each of global, project, plan, queue, repository and task. Use stable keys for shared budgets. Preserve any local reservation by binding that same operation once. This helper does not import previous spending or reconcile live controllers.
+The accounting helper in `tools/shared_reservation.py` accepts a projection of previously verified authority. Supply the complete `Terms` digest as the limits binding. Freeze the original wall and monotonic origins and deadlines, seconds and cycles for each of global, project, plan, queue, repository and task. Use stable keys for shared budgets. Preserve any local reservation by binding that same operation once. This helper does not import previous spending or reconcile live controllers.
 
 - `reserve` requires a bound task. A trusted local observer supplies the baseline digest and stop state without waiting under the lock. Missing clearance, drift, a changed shared ceiling, expired clocks or duplicate charges block admission. The full seconds and cycles count once at every level. The earliest deadline wins, including elapsed time since task approval. The existing W3 maxima of 3600 seconds and 5 cycles confer no allowance.
 - Pin canonical checkout and repository-qualified branch digests and sorted exclusive resource IDs, including a common Simulator ID where applicable. The operator must resolve aliases and scope conflicts before binding. The journal checks exact conflicts and live slots under the same lock. One durable reservation records the charges and claims together. No refund or slot release is available. Even interrupted or expired reservations hold capacity pending reconciliation.
 - `inherit` checks the original receipt digest, binding, clocks, stop and baseline. It records a clock observation without another charge. Neither operation grants launch permission. Process ownership, final stop and expiry checks at spawn, release after verified termination and all launch wiring remain outside this stage.
 - Run `python -B -m unittest discover -s tests -p 'test_shared*.py'` to exercise synthetic accounting, cross-process contention from separate directories, elapsed time, resource conflicts, lost receipts and interrupted writes. New journal entries exceeding the 32 MiB reader bound are rejected before writing. No real worker, external service or operating root is needed.
+
+
+## M3.3 · Single-task dispatch
+
+The owner approved implementation and isolated regression on 2026-12-16. The opt-in adapter in `tools/shared_dispatch.py` uses the existing controller, approval gates, supervision and journal. This change provisions no operating configuration. Do not start parallel workers or activate services.
+
+- The private controller files `projects/.local/dispatch.json` and `.local/dispatch-pin.json` hold a version 1 projection of verified inputs and its canonical JSON digest. A trusted operator must pin the original authority files, controller manifest, task binding, incident, root, limits, clean target, branch, entry and exact step identities. See the synthetic builder in [tests](../tests/test_shared_dispatch.py). No request can select a root. A partial pair, changed pin or absent registration fails closed.
+- Unconfigured copies retain W1–W3 behavior. Managed W3 intake checks the request and records the pin in its existing immutable allocation. Submission grants no dispatch rights. A managed work item, active context or inherited child receipt blocks local fallback. Loss of both files on an otherwise unmarked copy is indistinguishable from an unmanaged checkout. Keep old copies out of managed execution. The trust boundary assumes cooperating local writers and complete operator bindings.
+- The outer call reserves once with a slot limit of 1. Each nested role claims its step once. A watchdog, quality agent or replay can have distinct command or output steps. The parent records a private transfer key, process IDs, arguments and reservation after spawning a known controller child. The child verifies these before dispatch. A detached console may outlive its parent. It retains the recorded child identity and original console claim. Other commands receive no transfer key.
+- Direct work, console handoff, resident and sequence launch retain their local locks and approval deadlines. A managed resident makes one pass. The queue admits one task. Legacy development, delivery, quality, node, answer and review routes require matching parents or explicit entry bindings. Missing ownership blocks execution. Drafting and review recovery use a zero-repair task ceiling. Recovery still requires its separate grant. Simulator execution requires the `simulator` claim. Existing publication, validation, CI and human review rules apply.
+- The earliest applicable deadline bounds command time. Stop and expiry are checked again before launch. A proven stop or timeout escaping the outer route before any dispatch attempt records `not_started`. An ambiguous attempt retains its reservation. No retry, refund or slot release follows either outcome. Preserve all process and publication evidence. Controlled overlap and release after verified termination remain outside M3.3.
+- Run `python -B -m unittest discover -s tests -p 'test_shared*.py'` and `python -B -m unittest discover -s tests`. Temporary Git repositories, synthetic providers and controlled subprocesses exercise nested dispatch, drift, deadlines, denial, stop and human handoff. These tests cannot establish operating readiness, OS isolation or safe parallel execution.
 
 <!-- document-language: ko -->
 # 한국어 번역
@@ -26,7 +38,7 @@ The inactive helper in `tools/shared_reservation.py` accepts a projection of pre
 
 ## M3.1 · 식별
 
-사용자가 M2 완료를 수락한 후 [W5](../contracts/dev-workflow/W5-parallel-development.md)를 준비합니다. 2026-12-16에 사용자가 비활성 M3.1 및 M3.2 보조 기능을 승인했습니다. 이 모듈을 가져오는 실행 경로는 없습니다. 기존 W1–W3 승인, 마감, 저널과 증빙을 유지합니다. 병렬 실행, 신규 한도와 서비스 활성화는 승인되지 않았습니다.
+사용자가 M2 완료를 수락한 후 [W5](../contracts/dev-workflow/W5-parallel-development.md)를 준비합니다. 2026-12-16에 사용자가 비활성 M3.1 및 M3.2 보조 기능을 승인했습니다. 이 두 단계에서는 실행 경로를 연결하지 않았습니다. 기존 W1–W3 승인, 마감, 저널과 증빙을 유지합니다. 병렬 실행, 신규 한도와 서비스 활성화는 승인되지 않았습니다.
 
 - 신뢰된 운영자만 전체 작업 사본 목록과 겹치지 않는 새 비공개 디렉터리를 구성할 수 있습니다. 반환된 `Root` 식별 정보를 이 디렉터리 외부의 신뢰된 설정에 보관합니다. 모든 컨트롤러 사본이 같은 식별 정보를 사용해야 합니다. 요청, 재시도, 식별 정보 누락이나 읽기 실패를 이유로 초기화하지 않습니다.
 - 이미 검증된 승인 입력으로 `Binding`을 구성합니다. 작업별 고정 할당 및 최초 승인 참조, 프로젝트별 작업과 사건 이름, 계획 식별자, 요청·범위·기준·컨트롤러·정책·한도의 SHA-256 해시를 사용합니다. 승인 참조는 상위 승인 내의 개별 할당 하나를 식별합니다. 허용 별칭은 미리 연결합니다. 세션, 시도, 브랜치와 작업 사본 정보는 기존 하위 기록에 둡니다. 사본과 경로 이름으로 새 식별자를 발급할 수 없습니다.
@@ -35,9 +47,20 @@ The inactive helper in `tools/shared_reservation.py` accepts a projection of pre
 
 ## M3.2 · 예약
 
-비활성 보조 기능인 `tools/shared_reservation.py`에 이미 검증한 권한 정보를 전달합니다. 전체 `Terms`의 해시를 한도에 연결합니다. 전역, 프로젝트, 계획, 큐, 저장소와 작업마다 최초 벽시계·단조 시계의 시작과 마감, 초와 주기를 고정합니다. 공유 한도에는 고정된 키를 사용합니다. 기존 로컬 예약이 있으면 동일 작업을 한 번만 연결해 유지합니다. 이 기능은 과거 사용량을 가져오거나 운영 중인 컨트롤러의 기록을 대조하지 않습니다.
+사용량 계산 보조 기능인 `tools/shared_reservation.py`에 이미 검증한 권한 정보를 전달합니다. 전체 `Terms`의 해시를 한도에 연결합니다. 전역, 프로젝트, 계획, 큐, 저장소와 작업마다 최초 벽시계·단조 시계의 시작과 마감, 초와 주기를 고정합니다. 공유 한도에는 고정된 키를 사용합니다. 기존 로컬 예약이 있으면 동일 작업을 한 번만 연결해 유지합니다. 이 기능은 과거 사용량을 가져오거나 운영 중인 컨트롤러의 기록을 대조하지 않습니다.
 
 - `reserve`는 등록된 작업에만 적용합니다. 신뢰된 로컬 관측 함수가 잠금 상태에서 대기 없이 기준 해시와 중지 상태를 제공합니다. 중지 여부가 불명확하거나 기준 변경, 공유 상한 변경, 마감 만료 또는 중복 차감이 있으면 거절합니다. 각 수준에서 초와 주기 전부를 한 번씩 차감합니다. 작업 승인 이후 경과 시간을 포함해 가장 이른 마감을 적용합니다. 기존 W3의 3600초와 5회 상한은 실행 한도를 부여하지 않습니다.
 - 정규화된 작업 사본과 저장소별 브랜치 해시를 고정하고, 해당하는 경우 공통 Simulator ID를 포함해 배타적 자원 ID를 정렬해 고정합니다. 운영자는 연결 전에 별칭과 범위 충돌을 해소해야 합니다. 저널은 같은 잠금 아래 정확한 자원 일치와 사용 슬롯을 검사합니다. 하나의 영속 예약에 차감과 점유를 함께 기록합니다. 환급이나 슬롯 반환 기능은 없습니다. 중단되거나 만료된 예약도 대조할 때까지 자리를 유지합니다.
 - `inherit`는 원래 영수증 해시, 승인 연결, 시계, 중지와 기준을 확인합니다. 추가 차감 없이 시계 관측값을 기록합니다. 두 동작 모두 실행 권한을 주지 않습니다. 프로세스 소유권, 시작 시점의 최종 중지·만료 확인, 종료 검증 후 반환과 모든 실행 경로 연결은 이번 단계에서 제외했습니다.
 - `python -B -m unittest discover -s tests -p 'test_shared*.py'`로 모의 차감, 서로 다른 디렉터리에서의 프로세스 경합, 경과 시간, 자원 충돌, 영수증 유실과 쓰기 중단을 시험합니다. 새 저널 항목이 32 MiB 읽기 한도를 넘으면 쓰기 전에 거절합니다. 실제 작업자, 외부 서비스나 운영 루트가 필요하지 않습니다.
+
+## M3.3 · 단일 작업 실행
+
+사용자가 2026-12-16에 구현과 격리 회귀 시험을 승인했습니다. 선택적으로 사용하는 `tools/shared_dispatch.py`는 기존 컨트롤러, 승인 절차, 실행 감독과 저널을 사용합니다. 이번 변경은 운영 설정을 생성하지 않습니다. 병렬 작업자를 시작하거나 서비스를 활성화하지 마세요.
+
+- 컨트롤러 비공개 파일 `projects/.local/dispatch.json`과 `.local/dispatch-pin.json`은 검증한 입력을 담은 버전 1 설정과 그 정규 JSON 해시를 보관합니다. 신뢰된 운영자가 최초 권한 파일, 컨트롤러 목록 해시, 작업 연결, 사건, 루트, 한도, 깨끗한 대상, 브랜치, 시작 경로와 단계별 정확한 식별자를 고정해야 합니다. [시험](../tests/test_shared_dispatch.py)의 모의 구성 함수를 참고하세요. 요청으로 루트를 선택할 수 없습니다. 파일 한쪽이 없거나 해시가 바뀌거나 등록 기록이 없으면 차단합니다.
+- 미설정 사본은 W1–W3 동작을 유지합니다. 관리 대상 W3 접수는 요청을 확인하고 기존 불변 할당에 설정 해시를 기록합니다. 접수로 실행 권한이 생기지 않습니다. 관리 대상 작업 항목, 활성 실행 문맥이나 상위 프로세스에서 받은 영수증이 있으면 기존 로컬 방식으로 돌아갈 수 없습니다. 다른 표시가 없는 사본에서 두 파일이 모두 유실되면 미설정 사본과 구분할 수 없습니다. 이전 사본을 관리 대상 실행에서 제외하세요. 로컬 기록 주체의 협조와 운영자의 완전한 연결 정보를 전제합니다.
+- 최상위 호출이 슬롯 상한 1로 한 번 예약합니다. 중첩 역할은 단계별로 한 번만 실행권을 확보합니다. 감시 프로세스, 품질 에이전트나 재현 검사는 명령이나 출력별로 구분된 단계를 가질 수 있습니다. 상위 프로세스가 알려진 컨트롤러 하위 프로세스를 시작하면 비공개 인계 키, 프로세스 식별자, 인수와 예약을 기록합니다. 하위 프로세스는 실행 전에 이를 확인합니다. 분리된 콘솔은 상위 프로세스가 종료된 후에도 동작할 수 있어 기록된 하위 프로세스 식별자와 원래 콘솔 실행권을 유지합니다. 다른 명령에는 인계 키가 전달되지 않습니다.
+- 직접 실행, 콘솔 인계, 상주 실행과 순차 실행은 기존 로컬 잠금과 승인 마감을 유지합니다. 관리 대상 상주 실행은 한 차례만 확인합니다. 큐는 작업 하나만 허용합니다. 기존 개발, 전달, 품질, 노드, 답변과 검토 경로에는 일치하는 상위 실행이나 명시적인 시작 경로 등록이 필요합니다. 소유권이 불명확하면 차단합니다. 초안 작성과 검토 복구는 작업의 수리 횟수 상한이 영입니다. 복구는 별도 승인이 계속 필요합니다. Simulator 실행에는 `simulator` 점유가 필요합니다. 기존 게시, 검증, CI와 사람의 검토 규칙이 적용됩니다.
+- 적용되는 마감 중 가장 이른 시점으로 명령 시간을 제한합니다. 시작 직전에 중지와 만료를 다시 확인합니다. 실행 시도 전에 중지나 시간 초과가 확인되어 최상위 호출이 중단되면 `not_started`를 기록합니다. 시작 여부가 불명확하면 예약을 유지합니다. 두 경우 모두 재시도, 환급이나 슬롯 반환은 없습니다. 모든 프로세스와 게시 증거를 보존하세요. 통제된 동시 실행과 종료 확인 후 반환은 M3.3 범위 밖입니다.
+- `python -B -m unittest discover -s tests -p 'test_shared*.py'`와 `python -B -m unittest discover -s tests`를 실행합니다. 임시 Git 저장소, 모의 공급자와 통제된 하위 프로세스로 중첩 실행, 입력 변경, 마감, 거부, 중지와 사람에게 인계하는 과정을 시험합니다. 이 시험으로 운영 준비, 운영체제 격리 또는 안전한 병렬 실행을 입증할 수 없습니다.

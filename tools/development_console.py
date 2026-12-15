@@ -1,4 +1,5 @@
 """Goal drafting, revision-bound approval and private history above workflow_jobs."""
+import shared_dispatch as shared
 import argparse,copy,hashlib,json,os,re,shutil,subprocess,sys,time,uuid,signal
 from pathlib import Path
 import workflow_jobs as jobs
@@ -341,14 +342,20 @@ class Console:
             raise ValueError('This approval requires resident admission')
         self._launch(key,operation,claim)
 
+    @shared.route('console', lambda self,key,operation,claim: [str(self.path),key,operation,claim])
     def _launch(self,key,operation,claim):
+        if shared.managed():
+            _,current,_=self.load(key)
+            shared.check(target=self.target,pristine=True)
+            if operation=='run':
+                self._verify_dispatch(current)
         folder=self.folder(key);receipt=folder/(claim+'.process.json')
         if receipt.exists():raise ValueError('Launch receipt already exists; no duplicate launch')
         _,state,_=self.load(key);bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
         process=None;log=None
         try:
             log=(folder/(operation+'-'+claim+'.log')).open('ab')
-            with cancel.boundary(bound):process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'process','--profile',str(self.path),'--id',key,'--operation',operation,'--claim',claim],cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True)
+            with cancel.boundary(bound):process=shared.spawn([sys.executable,str(Path(__file__).resolve()),'process','--profile',str(self.path),'--id',key,'--operation',operation,'--claim',claim],cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True)
             _LAUNCHED[claim]=process
             save(receipt,{'pid':process.pid,'claim':claim,'operation':operation,'at':time.time()},exclusive=True)
         except cancel.Cancelled:
@@ -416,6 +423,7 @@ class Console:
         cancel.check()
         if code:raise ValueError('Contract drafting did not complete; raw private log retained / 계약 작성이 완료되지 않았습니다')
         result=self.validate_plan(read(output));check_context(self.path,s['context']);return result
+    @shared.route('planner', lambda self,key,claim: [key,claim])
     def planner_child(self,key,claim):
         folder,s,_=self.load(key)
         if s.get('claim')!=claim or s['phase']!='planning':raise ValueError('Stale planner claim')
@@ -428,7 +436,17 @@ class Console:
         revision=str(s['revision'])
         return execute([executable,'exec','-C',str(self.target),'-s','read-only','--output-schema',str(jobs.ROOT/'schemas/goal-plan.schema.json'),'-o',str(folder/('plan-'+revision+'.json')),'-'],self.target,folder/('planner-'+revision+'.log'),left,prompt=(folder/('planner-prompt-'+revision+'.txt')).read_text())
 
+    def _verify_dispatch(self, state):
+        name='console-'+state['id']
+        path=jobs.ROOT/'projects/.local'/(name+'-policy.json')
+        key=jobs.sha({'policy':str(path.resolve()),'incident':name})
+        request={'incidentId':name,'route':'development','summary':state['plan']['summary'],'payload':{}}
+        shared.intake(key,request,self.target,state['request']['cycles'])
+
     def materialize(self,folder,s):
+        if shared.managed():
+            self._verify_dispatch(s)
+            shared.check(target=self.target,cycles=s['request']['cycles'],pristine=True)
         key=s['id'];plan=s['plan'];name='console-'+key;contract_path=jobs.ROOT/'contracts/.local'/(name+'.json');project_path=jobs.ROOT/'projects/.local'/(name+'.json');policy_path=jobs.ROOT/'projects/.local'/(name+'-policy.json');guide_path=jobs.ROOT/'projects/.local'/(name+'-guide.json')
         for path in [contract_path,project_path,policy_path,guide_path]:path.parent.mkdir(parents=True,exist_ok=True)
         contract={'id':name,'revision':s['revision'],'authorization':s['approval']['reference'],'goal':plan['goal']+('\nRegistered project boundary / 등록 대상 경계: '+self.cfg['description'] if self.cfg.get('description') else ''),'allowed_paths':plan['allowed_paths'],'criteria':plan['criteria'],'checks':self.cfg['checks'],'execution_limits':{'total_seconds_max':s['request']['seconds'],'max_cycles_max':s['request']['cycles']}}
@@ -445,8 +463,10 @@ class Console:
         for path,value in [(contract_path,contract),(guide_path,plan['guide']),(project_path,project),(policy_path,policy)]:
             with cancel.boundary():
                 approval_remaining(folder,s['approval'])
+                shared.check()
                 save(path,value,exclusive=True)
         return policy_path,delivery['head'],{'incidentId':name,'route':'development','summary':plan['summary'],'payload':{}}
+    @shared.route('console-process', lambda self,key,operation,claim: [key,operation,claim])
     def process(self,key,operation,claim):
         _,state,_=self.load(key)
         scope=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
@@ -484,6 +504,7 @@ class Console:
                         policy,branch,request=self.materialize(folder,s)
                         with cancel.boundary():
                             approval_remaining(folder,approved)
+                            shared.check(target=self.target,pristine=True)
                             git(self.target,'switch','-c',branch)
                         approval_remaining(folder,approved)
                         expected=jobs.sha({'policy':str(policy.resolve()),'incident':request['incidentId']})

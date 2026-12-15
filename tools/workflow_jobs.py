@@ -3,6 +3,7 @@
 Only operator-owned policies choose engines/contracts. Request text is data.
 No scheduler, automatic approval, merge, budget renewal or target imports.
 """
+import shared_dispatch as shared
 import argparse
 import hashlib
 import json
@@ -99,6 +100,7 @@ def allocation_path(key):
 
 def allocation_identity(state):
     identity={k:state[k] for k in ALLOCATION_FIELDS}
+    if 'shared_dispatch' in state:identity['shared_dispatch']=state['shared_dispatch']
     if state.get('cancellation') is not None:identity['cancellation']=state['cancellation']
     return identity
 
@@ -138,6 +140,7 @@ def submit(policy, request, *, deadline=None):
         if not isinstance(allowed,list) or not allowed or any(not isinstance(v,str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}',v) for v in allowed):raise ValueError('Explicit incident allowlist required')
         if request['incidentId'] not in allowed:raise ValueError('Incident is not approved by this fixed grant')
     key = sha({'policy':str(path),'incident':request['incidentId']});folder = location(key)
+    dispatch_pin=shared.intake(key,request,target,route['max_cycles'])
     folder.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     allocation=allocation_path(key);allocation.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     with lock(allocation.parent/'intake.lock'):
@@ -170,6 +173,7 @@ def submit(policy, request, *, deadline=None):
                 if state['deadline']<=time.time() or state['deadline_monotonic']<=time.monotonic():
                     raise TimeoutError('Original console approval expired')
             state['cancellation']={'path':str(scope['path']),'hash':scope['hash']}
+        if dispatch_pin:state['shared_dispatch']=dispatch_pin
         save(allocation,{'schema_version':1,'identity':allocation_identity(state),'provenance':{'kind':'original_allocation'}},exclusive=True)
         folder.mkdir(mode=0o700);save(folder/'request.json',request,exclusive=True);save(folder/'state.json',state,exclusive=True)
         return state
@@ -320,6 +324,17 @@ def retest(key,decision,reason,expected_binding=None):
 
 def run(key):
     folder=location(key);recorded=read(folder/'state.json');check_allocation(recorded)
+    if 'shared_dispatch' in recorded and not shared.managed():
+        raise ValueError('Work item dispatch binding missing or changed')
+    if shared.managed() and (recorded['status'] in FINAL or recorded['status']=='stopping'):
+        return status(key)
+    return _dispatch(key,recorded)
+
+
+@shared.route('work', lambda key,recorded: [key,recorded['request_sha256']])
+def _dispatch(key,recorded):
+    folder=location(key)
+    shared.work_item(recorded)
     binding=recorded.get('cancellation')
     if not binding:return _run(key)
     import work_cancellation as cancel
@@ -343,6 +358,7 @@ def _run(key):
         recorded=read(folder/'state.json')
         if recorded.get('status') in FINAL or recorded.get('status')=='stopping':return status(key)
         folder,state,request,route,target=load(key)
+        shared.work_item(state)
         if state['status']!='queued':
             if state['status'] not in FINAL:
                 job=folder/'watchdog.json'
@@ -355,6 +371,7 @@ def _run(key):
             left=remaining(state)
             if git(target,'rev-parse','HEAD')!=state['baseline_head'] or git(target,'branch','--show-current')!=state['baseline_branch'] or manifest(target)['digest']!=state['baseline_digest']:
                 raise ValueError('Queued baseline moved; revalidation required')
+            left=shared.timeout(left)
             checkpoint(folder,state,'dispatched')
             command=[sys.executable,str(ROOT/'tools/workflow_job_stage.py'),'--id',key]
             save(folder/'command.json',command,exclusive=True)

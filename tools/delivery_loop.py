@@ -1,4 +1,5 @@
 """W1 opt-in branch/report delivery. Legacy standalone behavior is unchanged."""
+import shared_dispatch as shared
 import argparse
 import copy
 import hashlib
@@ -92,6 +93,7 @@ class Delivery:
         for path in self.contract['allowed_paths']:
             if Path(path).is_absolute() or '..' in Path(path).parts:
                 raise ValueError('Task publication paths must be target-relative.')
+        shared.check(target=self.root,cycles=cycles)
         self.dir.mkdir(parents=True, exist_ok=True)
         self.state_file = self.dir / 'state.json'
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
@@ -592,6 +594,7 @@ class Delivery:
                 self.persist()
 
     def run(self):
+        shared.check(target=self.root,cycles=self.cycles)
         if self.state['status'] in {'decision_required', 'budget_exhausted', 'incomplete_published'}:
             raise ValueError('Stopped run requires recorded explicit resolution/new linked authorization; restart is not approval.')
         try:
@@ -670,8 +673,14 @@ def main():
         print(json.dumps({'status_as_recorded': data['status'], 'report': data.get('report'),
                           'note': 'Historical snapshot; run performs live input/remote revalidation.'}))
         return
+    return dispatch(args, project, folder)
+
+
+@shared.route('delivery', lambda args,project,folder: [str(project),str(folder),args.codex,args.max_cycles])
+def dispatch(args, project, folder):
     cfg = json.loads(project.read_text())
     target = (ROOT / cfg['root']).resolve()
+    shared.check(target=target,cycles=args.max_cycles)
     locks = ROOT / '.local/locks'
     locks.mkdir(parents=True, exist_ok=True)
     with lock(locks / hashlib.sha256(str(target).encode()).hexdigest()):

@@ -1,4 +1,5 @@
 """Operator-granted review-only recovery. Original work items are never rewritten."""
+import shared_dispatch as shared
 import copy
 import hashlib
 import json
@@ -254,6 +255,7 @@ def claim_worker(folder, state):
     jobs.save(folder/'state.json',state)
 
 
+@shared.route('review-worker', lambda key: key)
 def execute(key):
     from workflow_job_stage import target_lock
     _, state = load(key)
@@ -263,6 +265,7 @@ def execute(key):
 
 def _execute(key):
     folder, state = load(key)
+    shared.check(target=state['target'])
     if state['status'] != 'running':
         raise ValueError('Only one supervised review dispatch is allowed')
     claim_worker(folder,state)
@@ -338,6 +341,7 @@ def seal_supervisor(folder, state, code):
               {'id':key,'status':'completed' if completed else 'failed','execution_returncode':code,'proof':proof},exclusive=True)
 
 
+@shared.route('recovery', lambda key: key)
 def run(key):
     folder = folder_for(key)
     with lock(folder / 'dispatch.lock'):
@@ -351,9 +355,11 @@ def run(key):
             return status(key)
         dispatch=jobs.private(jobs.ROOT/'.local/review-resume-journal'/(key+'.dispatch.json'))
         if dispatch.exists() or dispatch.with_name(key+'.worker.json').exists():raise ValueError('Review already dispatched; no replay from edited state')
+        shared.check(target=state['target'])
         left = remaining(state)
         if left <= 0:
             checkpoint(folder, state, 'budget_exhausted'); return status(key)
+        left=shared.timeout(left)
         jobs.save(dispatch,{'id':key,'at':time.time()},exclusive=True)
         checkpoint(folder, state, 'running')
         command = [sys.executable, str(jobs.ROOT / 'tools/review_resume.py'), '--execute', key]

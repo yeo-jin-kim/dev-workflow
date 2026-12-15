@@ -1,4 +1,5 @@
 """W2: bounded owner-approved sequential dispatch over the unchanged W1 engine."""
+import shared_dispatch as shared
 import argparse
 import contextlib
 import hashlib
@@ -333,7 +334,10 @@ class Queue:
             raise ValueError('Previously delivered receipt changed.')
         job.update(phase='delivered', receipt=receipt, verified_at=time.time()); self.persist()
 
+    @shared.route('queue', lambda self: [str(self.path),str(self.approval),str(self.dir)])
     def run(self):
+        if shared.managed() and len(self.tasks)!=1:
+            raise ValueError('One managed queue task per reservation')
         try:
             binding = self.guard()
             if not self.state.get('binding'):
@@ -363,7 +367,9 @@ class Queue:
                          and all(self.state['jobs'].get(d, {}).get('phase') == 'delivered' for d in t['depends_on'])]
                 if not ready:
                     return self.stop('decision_required', 'Dependencies have no verified delivery.')
-                task = ready[0]; name = task['id']; job = self.state['jobs'].get(name) or self.reserve(task)
+                task = ready[0]
+                shared.check(target=task['target'],cycles=task['max_cycles'],pristine=True)
+                name = task['id']; job = self.state['jobs'].get(name) or self.reserve(task)
                 with target_locks([task, *[self.tasks[d] for d in task['depends_on']]]):
                     for dep in task['depends_on']:
                         self.reconcile(dep, self.state['jobs'][dep])
@@ -403,6 +409,12 @@ def cli():
         print(json.dumps({'snapshot': read(folder / 'state.json'), 'note': 'Historical snapshot; run revalidates inputs and receipts.'}, ensure_ascii=False)); return
     if not args.approval:
         parser.error('--approval is required')
+    return dispatch(args, folder, parser)
+
+
+@shared.route('queue-cli', lambda args,folder,parser: [shared.path_id(args.queue),shared.path_id(args.approval),str(folder)])
+def dispatch(args, folder, parser):
+    shared.expected('queue',[shared.path_id(args.queue),shared.path_id(args.approval),str(folder)])
     # State-directory and queue-identity locks prevent using a fresh directory to
     # run the same approved queue twice concurrently. Durable allocation below
     # prevents a new directory from silently getting another allowance.

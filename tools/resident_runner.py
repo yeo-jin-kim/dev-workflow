@@ -1,4 +1,5 @@
 """Bounded dispatch of existing approved work or one opt-in console launch."""
+import shared_dispatch as shared
 import argparse
 import fcntl
 import os
@@ -158,6 +159,8 @@ class Resident:
                 with lock(self.folder/'admission.lock'):
                     self.require_activation()
                     if not self.guard() or (self.folder/'console.dispatch.json').exists():return False
+                    spec=self.cfg['console_goal']
+                    shared.expected('console',[shared.path_id(ROOT / spec['profile']),spec['goal_id'],'run',spec['claim']])
                     handoff(self,self.record,admit=True)
                 return False  # Detached console owns execution and postflight.
             for key in self.cfg.get('sequences',[]):
@@ -166,6 +169,7 @@ class Resident:
                     import goal_sequence
                     _,approval,_=goal_sequence.load(key)
                     if approval['deadline']>self.record['deadline']:raise ValueError('Sequence deadline exceeds resident lifetime')
+                    shared.expected('sequence',key)
                     outcome=goal_sequence.run(key)
                     if outcome['status'] in {'decision_required','budget_exhausted','interrupted'}:
                         error=(TimeoutError if outcome['status']=='budget_exhausted' else ValueError)(outcome.get('reason','Sequence stopped'))
@@ -183,6 +187,7 @@ class Resident:
                         if state.get('cancellation'):raise ValueError('Console owns this work item')
                         # Do not start a job whose existing allowance exceeds the resident lifetime.
                         if state['deadline']>self.record['deadline']:raise ValueError('Job deadline exceeds resident lifetime; no launch')
+                        shared.work_item(state)
                         save(claim,{'work_item':key,'at':time.time(),'resident':self.cfg['id']},exclusive=True)
                         state=jobs.run(key)
                     elif claim.exists() and state['status'] not in jobs.FINAL:
@@ -216,6 +221,7 @@ class Resident:
         except (ValueError,OSError,KeyError,TypeError) as error:
             save(self.folder/'notification-error.json',{'reason':str(error),'at':time.time()})
 
+    @shared.route('resident', lambda self,*args,**kwargs: str(self.path))
     def run(self, once=False, lease_fd=None):
         lease=self.folder/'service.lock'
         fd=os.open(lease,os.O_CREAT|os.O_RDWR,0o600) if lease_fd is None else lease_fd
@@ -231,6 +237,7 @@ class Resident:
         save(self.folder/'service.json',{'status':'running','at':time.time(),'deadline':self.record['deadline'],'merge_authorized':False})
         try:
             while self.tick():
+                if shared.managed():return
                 self.flush_notifications()
                 if once:return
                 time.sleep(self.cfg.get('poll_seconds',3))

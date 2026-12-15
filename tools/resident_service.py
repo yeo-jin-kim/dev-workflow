@@ -1,4 +1,5 @@
 """Restart wrapper for an existing bounded resident grant, with durable operator stop."""
+import shared_dispatch as shared
 import argparse
 import fcntl
 import os
@@ -39,6 +40,7 @@ def activate(config,reference):
     return value
 
 
+@shared.route('service', lambda config: shared.path_id(config))
 def supervise(config):
     path,cfg,folder=paths(config)
     if not (folder/'activation.json').exists():raise ValueError('Activate the approved resident before supervising it')
@@ -63,7 +65,8 @@ def supervise(config):
         old={s:signal.signal(s,stop) for s in [signal.SIGINT,signal.SIGTERM]}
         try:
             with (folder/'service-output.log').open('ab') as log:
-                child=subprocess.Popen(argv,cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True,pass_fds=(lease,))
+                shared.expected('resident',str(path))
+                child=shared.spawn(argv,cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True,pass_fds=(lease,))
                 os.close(lease);lease=None
                 save(folder/'supervisor.json',{'status':'running','pid':os.getpid(),'child_pid':child.pid,'at':time.time(),'deadline':value.record['deadline']})
                 while child.poll() is None:

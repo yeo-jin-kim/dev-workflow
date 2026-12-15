@@ -1,0 +1,344 @@
+"""Optional single-task admission at existing launch boundaries. No grant issuer."""
+from contextvars import ContextVar
+from functools import wraps
+import hashlib
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+TRANSFER = 'DEV_WORKFLOW_STAGE_TRANSFER'
+_CURRENT = ContextVar('managed_stage', default=None)
+_INTERNAL = {'watchdog', 'worker', 'review-worker', 'console-process', 'planner', 'agent', 'replay'}
+_CHILDREN = {
+    'review_replay_gate.py': 'replay',
+    'node_job.py': 'watchdog', 'workflow_job_stage.py': 'worker',
+    'review_resume.py': 'review-worker', 'quality_agent_stage.py': 'agent',
+    'answer_dispatch.py': 'answer', 'delivery_loop.py': 'delivery',
+    'resident_runner.py': 'resident', 'development_loop.py': 'legacy',
+}
+
+
+def _paths():
+    return ROOT / 'projects/.local/dispatch.json', ROOT / '.local/dispatch-pin.json'
+
+
+def managed():
+    if _CURRENT.get() or TRANSFER in os.environ:
+        return True
+    for path in _paths():
+        try:
+            path.lstat()
+            return True
+        except FileNotFoundError:
+            continue
+    return False
+
+
+def _digest(value):
+    from review_intake import sha
+    return sha(value)
+
+
+def path_id(path):
+    return str(Path(path).resolve())
+
+
+def baseline(target):
+    from delivery_evidence import git, manifest
+    # No network, Git or external lock acquisition under the allocation lock.
+    return _digest([git(target, 'rev-parse', 'HEAD'), manifest(target)['digest']])
+
+
+def _file(path):
+    from shared_journal import _read
+    if path.resolve(strict=True) != path:
+        raise ValueError('Noncanonical managed input')
+    return _read(path)
+
+
+class _Ticket:
+    def __init__(self):
+        from shared_journal import Root, Binding
+        from shared_reservation import Terms, Ceiling
+        ticket, pin = _paths()
+        data = _file(ticket)
+        self.seal = _digest(data)
+        if _file(pin) != self.seal or data['version'] != 1:
+            raise ValueError('Dispatch pin differs')
+        self.root = Root(**data['root'])
+        self.binding = Binding(**dict(data['binding'], incidents=tuple(data['binding']['incidents'])))
+        terms = data['terms']
+        self.terms = Terms(**dict(terms, resources=tuple(terms['resources']),
+                                  ceilings=tuple(Ceiling(**c) for c in terms['ceilings'])))
+        self.incident = data['incident']
+        self.entry = data['entry']
+        self.steps = data['steps']
+        self.target = Path(data['target'])
+        self.branch = data['branch']
+        self.authority = data['authority']
+        self.pid = os.getpid()
+        self.spawn_attempted = False
+        if self.entry == 'recovery' and self.terms.cycles != 0:
+            raise ValueError('Review-only recovery cannot reserve repairs')
+        if self.terms.cycles == 0 and self.entry not in ('console', 'recovery', 'quality-audit'):
+            raise ValueError('Zero cycles require read-only dispatch')
+        if (type(data['version']) is not int or self.terms.slots != 1 or self.entry in _INTERNAL or not self.authority
+                or not isinstance(self.steps, dict) or self.entry not in self.steps
+                or self.target.resolve(strict=True) != self.target
+                or ROOT.is_relative_to(self.target) or self.target.is_relative_to(ROOT)
+                or self.terms.checkout != _digest(str(self.target))
+                or self.binding.policy != _digest(self.authority)
+                or self.binding.scope != _digest([str(self.target), self.branch])
+                or self.binding.request != _digest([self.entry, self.steps])
+                or self.binding.limits != _digest(self.terms.record(self.binding))):
+            raise ValueError('Single-task dispatch inputs differ')
+        self.binding.record(self.incident)
+        for other in (ROOT, self.target):
+            store = Path(self.root.path)
+            if store.is_relative_to(other) or other.is_relative_to(store):
+                raise ValueError('Shared store overlaps checkout')
+
+    def inputs(self):
+        from delivery_evidence import manifest
+        if self.pid != os.getpid() or manifest(ROOT)['digest'] != self.binding.controller:
+            raise ValueError('Controller identity changed')
+        for name, expected in self.authority.items():
+            path = Path(name)
+            if path.resolve(strict=True) != path or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
+                raise ValueError('Pinned authority changed')
+
+    def observe(self):
+        import work_cancellation as cancel
+        ticket, pin = _paths()
+        if self.pid != os.getpid() or _file(pin) != self.seal or _digest(_file(ticket)) != self.seal:
+            raise ValueError('Dispatch configuration changed')
+        cancel.check()
+        return self.binding.baseline, False
+
+    def pristine(self):
+        from delivery_evidence import git
+        if (baseline(self.target) != self.binding.baseline or git(self.target, 'status', '--porcelain')
+                or git(self.target, 'branch', '--show-current') != self.branch):
+            raise ValueError('Shared baseline changed')
+
+    def match(self, role, subject):
+        if role == 'console' and (subject[2] == 'plan') != (self.terms.cycles == 0):
+            raise ValueError('Separate drafting and implementation budgets required')
+        if self.steps.get(role) != _digest(subject):
+            raise ValueError('Unbound dispatch step: ' + role)
+
+    def check(self):
+        from shared_reservation import inherit
+        self.inputs()
+        self.receipt = inherit(self.root, self.binding, self.incident, self.terms,
+                               self.observe, self.token)
+        return self.remaining()
+
+    def remaining(self):
+        self.observe()
+        left = min(self.receipt['deadline'] - time.time(),
+                   self.receipt['deadline_monotonic'] - time.monotonic())
+        if left <= 0:
+            raise TimeoutError('Shared deadline exhausted')
+        return left
+
+    def claim(self, role, subject):
+        with self.root._locked() as journal:
+            self.remaining()
+            if any(e['kind'] == 'stage' and e['data']['receipt'] == self.token
+                   and e['data']['role'] == role for e in journal.events):
+                raise ValueError('Shared stage already claimed')
+            journal.append('stage', dict(receipt=self.token, role=role, pid=self.pid,
+                                         subject=_digest(subject), parent=os.getppid()))
+
+    def receive(self, role):
+        # Parent records the actual Popen PID after spawn. The child must wait
+        # outside the lock and claim the exact argv before touching run state.
+        transfer = os.environ.pop(TRANSFER)
+        until = time.monotonic() + 5
+        while True:
+            try:
+                with self.root._locked() as journal:
+                    matches = [e['data'] for e in journal.events if e['kind'] == 'transfer'
+                               and e['data']['key'] == transfer]
+                if matches:
+                    record, = matches
+                    if (record['role'] != role or record['pid'] != self.pid or record['seal'] != self.seal
+                            or record['argv'] != _digest(sys.argv)
+                            or (role != 'console-process' and record['parent'] != os.getppid())):
+                        raise ValueError('Child identity mismatch')
+                    self.token = record['receipt']
+                    self.command = record['command']
+                    return
+            except BlockingIOError:
+                pass
+            if time.monotonic() >= until:
+                raise ValueError('Missing parent process receipt')
+            time.sleep(.01)
+
+
+def route(role, identity):
+    """One outer reservation, one durable claim per approved nested role."""
+    def decorate(function):
+        @wraps(function)
+        def call(*args, **kwargs):
+            if not managed():
+                return function(*args, **kwargs)
+            from shared_reservation import reserve
+            parent = _CURRENT.get()
+            ticket = parent or _Ticket()
+            subject = identity(*args, **kwargs)
+            if parent is None and TRANSFER in os.environ:
+                ticket.receive(role)
+                if role == 'watchdog' and ticket.command != _digest(subject):
+                    raise ValueError('Watchdog command changed')
+            else:
+                if role in _INTERNAL:
+                    raise ValueError('Internal stage requires a process receipt')
+                if parent is None and ticket.entry != role:
+                    raise ValueError('Incorrect dispatch entry')
+            if role not in _INTERNAL:
+                ticket.match(role, subject)
+            import work_cancellation as cancel
+            owner = parent is None and not hasattr(ticket, 'token')
+            if owner:
+                ticket.inputs()
+                ticket.pristine()
+                ticket.token = reserve(ticket.root, ticket.binding, ticket.incident,
+                                       ticket.terms, ticket.observe)
+            token = _CURRENT.set(ticket)
+            try:
+                ticket.check()
+                # Quality may use more than one supervised, separately bound step.
+                claim = role + '-' + _digest(subject) if role in ('agent', 'watchdog', 'replay') else role
+                ticket.claim(claim, subject)
+                return function(*args, **kwargs)
+            except (cancel.Cancelled, TimeoutError) as error:
+                if owner and not ticket.spawn_attempted:
+                    with ticket.root._locked() as journal:
+                        journal.append('not_started', dict(receipt=ticket.token, reason=type(error).__name__))
+                raise
+            finally:
+                _CURRENT.reset(token)
+        return call
+    return decorate
+
+
+def check(*, target=None, cycles=None, pristine=False, resource=None):
+    """Return the remaining shared time, or None on an unconfigured controller."""
+    if not managed():
+        return None
+    ticket = _CURRENT.get()
+    if ticket is None:
+        raise ValueError('Missing managed parent')
+    if target is not None and Path(target).resolve() != ticket.target:
+        raise ValueError('Managed target mismatch')
+    if cycles is not None and cycles > ticket.terms.cycles:
+        raise ValueError('Managed cycle limit exceeded')
+    if resource and resource not in ticket.terms.resources:
+        raise ValueError('Missing managed resource')
+    if pristine:
+        ticket.pristine()
+    return ticket.check()
+
+
+def intake(key, request, target, cycles):
+    """Validate a W3 submission without granting the submitter dispatch rights."""
+    if not managed():
+        return None
+    ticket = _CURRENT.get() or _Ticket()
+    ticket.match('work', [key, _digest(request)])
+    if (request['incidentId'] != ticket.incident or target != ticket.target
+            or cycles > ticket.terms.cycles):
+        raise ValueError('Work item outside shared allocation')
+    if _CURRENT.get():
+        ticket.check()
+    else:
+        if ticket.entry not in ('work', 'resident', 'service') or TRANSFER in os.environ:
+            raise ValueError('Managed intake requires original parent')
+        ticket.inputs()
+        ticket.pristine()
+        with ticket.root._locked() as journal:
+            ticket.observe()
+            from shared_reservation import _window
+            _window(journal, ticket.terms)
+            if not journal.match(ticket.binding.record(ticket.incident)):
+                raise ValueError('Missing original binding')
+    return ticket.seal
+
+
+def work_item(state):
+    if managed() or 'shared_dispatch' in state:
+        ticket = _CURRENT.get()
+        if not ticket or state.get('shared_dispatch') != ticket.seal:
+            raise ValueError('Work item dispatch binding missing or changed')
+        ticket.match('work', [state['id'], state['request_sha256']])
+        check(target=state['target'], cycles=state['max_cycles'])
+
+
+def expected(role, subject):
+    if managed():
+        check()
+        _CURRENT.get().match(role, subject)
+
+
+def timeout(limit):
+    remaining = check()
+    return min(limit, remaining) if remaining is not None else limit
+
+
+def command_timeout():
+    """Mark a synchronous subprocess as possibly started from this point on."""
+    left = check()
+    if left is not None:
+        _CURRENT.get().spawn_attempted = True
+    return left
+
+
+def spawn(argv, **kwargs):
+    """Pass a one-use receipt only to known internal controller programs."""
+    if not managed():
+        return subprocess.Popen(argv, **kwargs)
+    check()
+    ticket = _CURRENT.get()
+    argv = list(map(str, argv))
+    env = dict(kwargs.pop('env', os.environ))
+    env.pop(TRANSFER, None)
+    role = None
+    command = None
+    if len(argv) >= 2 and Path(argv[1]).resolve().parent == ROOT / 'tools':
+        script = Path(argv[1]).name
+        role = _CHILDREN.get(script)
+        if script == 'development_console.py' and len(argv) >= 3:
+            role = {'process': 'console-process', 'planner-child': 'planner'}.get(argv[2])
+        if role == 'watchdog':
+            from review_intake import strict_read
+            command = _digest(strict_read(Path(argv[argv.index('--command')+1])))
+    if not role:
+        ticket.remaining()
+        ticket.spawn_attempted = True
+        return subprocess.Popen(argv, env=env, **kwargs)
+    key = secrets.token_hex(32)
+    env[TRANSFER] = key
+    process = None
+    try:
+        # Claim the nonblocking lock before fork. The child never races its
+        # parent for the acknowledgement. Never wait for a child under it.
+        with ticket.root._locked() as journal:
+            ticket.remaining()
+            ticket.spawn_attempted = True
+            process = subprocess.Popen(argv, env=env, **kwargs)
+            journal.append('transfer', dict(key=key, role=role, seal=ticket.seal, command=command,
+                                            argv=_digest(argv[1:]), receipt=ticket.token,
+                                            parent=os.getpid(), pid=process.pid))
+    except BaseException:
+        if process is not None:
+            if process.poll() is None:
+                process.kill()
+            process.wait()
+        raise
+    return process

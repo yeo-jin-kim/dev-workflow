@@ -3,6 +3,7 @@
 Commands are argv arrays from the controller policy, never from incident notes.
 They write step.json in a fresh {output} directory. No merge/deploy/publication API.
 """
+import shared_dispatch as shared
 import argparse
 import hashlib
 import json
@@ -149,7 +150,9 @@ class Protocol:
         self.checkpoint(stage,active_step=None,expected_digest=digest(self.target))
         return result
 
+    @shared.route('protocol', lambda self,**kwargs: str(self.path))
     def run(self, *, deadline=None, expected_head=None):
+        shared.check(target=self.target,cycles=self.cfg['max_cycles'])
         # Target lock is shared with existing W1/W2 runners; episode lock prevents duplicate consumption.
         with lock(ROOT/'.local/locks'/hashlib.sha256(str(self.target).encode()).hexdigest()),lock(self.folder/'lock'):
             if self.file.exists():

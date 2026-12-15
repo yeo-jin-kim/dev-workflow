@@ -1,5 +1,6 @@
 """Run a trusted replay argv and verify its private, revision-bound observation."""
 import argparse
+import shared_dispatch as shared
 import hashlib
 import json
 from pathlib import Path
@@ -39,6 +40,7 @@ def replay(target, review, evidence, command):
     target, review, evidence = Path(target).resolve(), Path(review).resolve(), Path(evidence).resolve()
     if target == evidence or target in evidence.parents:
         raise ValueError('Replay evidence must stay outside the target.')
+    shared.check(target=target)
     evidence.mkdir(parents=True, exist_ok=True)
     artifact = evidence / 'review-replay.json'
     if artifact.exists() or artifact.is_symlink():
@@ -46,7 +48,7 @@ def replay(target, review, evidence, command):
     expected = manifest(target)['digest']
     original = review.read_bytes()
     selected = json.loads(original)
-    process=subprocess.run(command, cwd=target, capture_output=True, text=True)
+    process=subprocess.run(command, cwd=target, capture_output=True, text=True, timeout=shared.command_timeout())
     if process.returncode:raise ValueError('Replay failed: '+(process.stderr.strip().splitlines() or ['Native replay failed'])[-1][:1000])
     if not artifact.is_file() or artifact.is_symlink():
         raise ValueError('Trusted replay did not produce review-replay.json.')
@@ -61,6 +63,11 @@ def replay(target, review, evidence, command):
     return result
 
 
+@shared.route('replay', lambda args,command: [args.target,args.review,args.evidence,command])
+def dispatch(args,command):
+    replay(args.target, args.review, args.evidence, command)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--target', required=True); p.add_argument('--review', required=True)
@@ -69,7 +76,7 @@ def main():
     if command and command[0] == '--': command = command[1:]
     if not command: p.error('Trusted replay argv required after --')
     try:
-        replay(args.target, args.review, args.evidence, command)
+        dispatch(args,command)
         return 0
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         print(json.dumps({'status':'replay_evidence_rejected','reason':str(error)}))
