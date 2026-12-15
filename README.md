@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[M3.4 synthetic overlap](docs/13-shared-journal.md) exercises 2 supervised workers in temporary Git checkouts. Tests cover contention, sibling failure, stop and loss of termination evidence. Only verified fixture processes can return slots. All charges remain spent. Managed dispatch stays at 1 slot. No AI workers or operating services are enabled.
+
 [M3.3 admission recovery](docs/13-shared-journal.md) keeps an approved console request out of the running phase until it obtains capacity. Isolated tests cover slot loss, interrupted admission and stop recovery. Missing or conflicting proof blocks automatic recovery. No retry, refund or slot release is enabled.
 
 [M3.3 dispatch checks](docs/13-shared-journal.md) connect existing launchers to a single pinned reservation in isolated fixtures. Tests cover parent receipts, stop, expiry and rejected retries. Configuration is absent by default. Existing grants and limits stay in force. Parallel workers and operating services remain outside this stage.
@@ -656,6 +658,8 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M3.4 합성 병렬 시험](docs/13-shared-journal.md)은 임시 Git 작업 사본에서 감시 대상 Worker 2개를 겹쳐 실행합니다. 경합, 동료 작업 실패, 중지와 종료 증거 유실을 시험합니다. 종료가 검증된 시험 프로세스만 슬롯을 반환하고 모든 차감액은 유지합니다. 관리 실행은 1슬롯을 유지하며 AI Worker나 운영 서비스를 활성화하지 않습니다.
 
 [M3.3 접수 복구](docs/13-shared-journal.md)는 승인된 콘솔 요청이 실행 자리를 확보한 뒤에만 실행 단계로 전환합니다. 슬롯 경합, 접수 중단과 중지 복구를 격리 시험합니다. 증거가 없거나 충돌하면 자동 복구를 차단합니다. 재시도, 환급이나 슬롯 반환은 활성화하지 않습니다.
 

@@ -149,7 +149,9 @@ class _Journal:
             raise ValueError('Journal inventory mismatch')
         for number in range(1, count + 1):
             event = _read(path / f'{number}.json')
-            if event['previous'] != self.tip or event['kind'] not in ('binding', 'reservation', 'clock', 'stage', 'transfer', 'not_started'):
+            if event['previous'] != self.tip or event['kind'] not in (
+                    'binding', 'reservation', 'clock', 'stage', 'transfer', 'not_started',
+                    'probe_running', 'probe_release'):
                 raise ValueError('Invalid journal chain or unsupported event')
             self.events.append(event)
             self.tip = sha(event)
