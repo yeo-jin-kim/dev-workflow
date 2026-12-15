@@ -77,6 +77,10 @@ class Terms:
         return dict(asdict(self), ceilings=list(map(asdict, self.ceilings)), resources=list(self.resources))
 
 
+class CapacityBusy(BlockingIOError):
+    """An existing reservation owns this resource or the last slot."""
+
+
 def _capacity(terms, previous):
     """Count only durable reservations. All slots remain held in this inactive stage."""
     for prior in previous:
@@ -85,9 +89,9 @@ def _capacity(terms, previous):
             raise ValueError('Slot policy changed')
         if (old['checkout'] == terms['checkout'] or old['branch'] == terms['branch']
                 or set(old['resources']).intersection(terms['resources'])):
-            raise BlockingIOError('Resource reserved')
+            raise CapacityBusy('Resource reserved')
     if len(previous) >= terms['slots']:
-        raise BlockingIOError('No free slot')
+        raise CapacityBusy('No free slot')
     for index, cap in enumerate(terms['ceilings']):
         seconds, cycles = terms['seconds'], terms['cycles']
         for prior in previous:
@@ -148,7 +152,7 @@ def check_capacity(journal, binding, frozen):
     _capacity(frozen, previous)
 
 
-def reserve(root, binding, incident, terms, observe):
+def reserve(root, binding, incident, terms, observe, *, final_guard=None):
     """Return a receipt digest once. A repeated attempt can never launch again."""
     with root._locked() as journal:
         frozen = _check(journal, binding, incident, terms, observe)
@@ -156,6 +160,8 @@ def reserve(root, binding, incident, terms, observe):
         clock, wall, mono = _window(journal, terms)
         receipt = dict(allocation=binding.allocation, terms=frozen, root=root.nonce,
                        deadline=wall, deadline_monotonic=mono, **clock)
+        if final_guard is not None:
+            final_guard()  # Nonblocking original stop and deadline checks only.
         journal.append('reservation', receipt)
         return sha(receipt)
 

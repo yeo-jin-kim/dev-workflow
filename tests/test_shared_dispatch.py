@@ -444,6 +444,278 @@ class ManagedConsole(unittest.TestCase):
         reserve(ticket.root,ticket.binding,ticket.incident,ticket.terms,ticket.observe)
         self.assert_approval_denied_unchanged(view,'Already reserved')
 
+    def compete(self, same_resource=False):
+        # A second allocation with a different target and grant takes the only
+        # slot. No worker is launched by either side of this interleaving.
+        from shared_reservation import reserve
+        ticket=gate._Ticket()
+        original=ticket.terms
+        limits=replace(original,ceilings=(*original.ceilings[:-1],replace(original.ceilings[-1],key='other')),
+                       resources=original.resources if same_resource else ('other',),
+                       checkout=sha('other-checkout'),branch=sha('other-branch'))
+        binding=replace(ticket.binding,allocation='other',task='other',grant='other',incidents=('other',),
+                        baseline=sha('other-source'),scope=sha('other-scope'),request=sha('other-request'))
+        binding=replace(binding,limits=sha(limits.record(binding)))
+        ticket.root.bind(binding,'other')
+        reserve(ticket.root,binding,'other',limits,lambda:(binding.baseline,False))
+
+    def late_conflict(self,same_resource=False):
+        view=self.draft()
+        self.configure_console(view)
+        key=view['id']
+        branch=jobs.git(self.target,'branch','--show-current')
+        preview=gate.preview
+        def interleave(*args,**kwargs):
+            seal=preview(*args,**kwargs)
+            self.compete(same_resource)
+            return seal
+        with patch.object(gate,'preview',side_effect=interleave),patch.object(type(self.app),'launch',self.launch_original):
+            result=self.approve(view)
+        self.assertEqual(result['phase'],'decision_required')
+        self.assertFalse(result['can_stop'] or result['can_approve'])
+        self.assertIn('capacity',result['reason'])
+        folder,state,events=self.app.load(key)
+        approval=events[-2]['data']
+        self.assertEqual(events[-2]['kind'],'execution_approved')
+        self.assertEqual(events[-1]['kind'],'dispatch_not_started')
+        self.assertEqual(approval['admission'],events[-1]['data']['admission'])
+        self.assertEqual(state['approval'],{k:approval[k] for k in state['approval']})
+        self.assertEqual(state['request'],view['request'])
+        self.assertEqual(jobs.git(self.target,'branch','--show-current'),branch)
+        self.assertFalse((folder/(state['claim']+'.process.json')).exists())
+        self.assertFalse(jobs.allocation_path(self.app.dispatch_request(state)[0]).exists())
+        snapshot=fingerprint([p for p in folder.rglob('*') if p.is_file()])
+        reopened=type(self.app)(self.path)
+        self.assertEqual(reopened.view(key)['phase'],'decision_required')
+        self.assertFalse(reopened.listing()[0]['blocks_new_work'])
+        with self.assertRaises(ValueError):
+            self.approve(view)
+        with self.assertRaises(ValueError):
+            self.launch_original(reopened,key,'run',state['claim'])
+        self.assertEqual(fingerprint([p for p in folder.rglob('*') if p.is_file()]),snapshot)
+        self.assertEqual([r['allocation'] for r in rows(self.store,'reservation')],['other'])
+        self.assertFalse(rows(self.store,'stage') or rows(self.store,'transfer'))
+
+    def test_late_slot_conflict_preserves_approval_and_never_replays(self):
+        self.late_conflict()
+
+    def test_late_resource_conflict_preserves_approval_and_never_replays(self):
+        self.late_conflict(same_resource=True)
+
+    def test_other_allocation_before_preview_does_not_change_draft(self):
+        view=self.draft()
+        self.configure_console(view)
+        before=self.app.load(view['id'])
+        self.compete()
+        with self.assertRaisesRegex(BlockingIOError,'No free slot'):
+            self.approve(view)
+        self.assertEqual(self.app.load(view['id']),before)
+        self.assertEqual([r['allocation'] for r in rows(self.store,'reservation')],['other'])
+
+    def test_planning_lost_slot_is_unstarted_and_idempotent(self):
+        request=dict(goal='Fixture',seconds=300,cycles=3,client_id='draft-busy')
+        key=sha(dict(profile=str(self.path),client=request['client_id']))[:32]
+        configure(self,'console',{'console':[str(self.path),key,'plan',1,request,[],None,None]})
+        preview=gate.preview
+        def interleave(*args,**kwargs):
+            seal=preview(*args,**kwargs)
+            self.compete()
+            return seal
+        with patch.object(gate,'preview',side_effect=interleave),patch.object(type(self.app),'launch',self.launch_original):
+            result=self.app.create(request)
+        self.assertEqual(result['phase'],'draft_failed')
+        self.assertEqual(result['history'][-1]['kind'],'dispatch_not_started')
+        self.assertEqual(self.app.create(request)['history'],result['history'])
+        self.assertFalse(rows(self.store,'transfer'))
+
+    def interrupt_admission(self,charged=False):
+        view=self.draft()
+        self.configure_console(view)
+        # Simulate losing the caller before entering the route, or after the
+        # durable shared reservation and claim but before launch permission.
+        stack=contextlib.ExitStack()
+        with stack:
+            if charged:
+                stack.enter_context(patch.object(type(self.app),'launch',self.launch_original))
+                stack.enter_context(patch.object(self.app,'_verify_dispatch',side_effect=KeyboardInterrupt))
+            else:
+                stack.enter_context(patch.object(self.app,'launch',side_effect=KeyboardInterrupt))
+            with self.assertRaises(KeyboardInterrupt):
+                self.approve(view)
+        folder,state,events=self.app.load(view['id'])
+        self.assertEqual(state['phase'],'admitting')
+        return folder,state
+
+    def test_interrupted_admission_recovers_only_when_owner_gone(self):
+        from development_loop import lock
+        folder,state=self.interrupt_admission()
+        key=state['id']
+        app=type(self.app)(self.path)
+        with lock(app.root/'intake.lock'):
+            self.assertEqual(app.view(key)['phase'],'admitting')
+        with patch.object(gate,'spawn',side_effect=AssertionError('No replay')):
+            result=app.view(key)
+            self.assertEqual(result['phase'],'decision_required')
+            self.assertEqual(app.view(key)['history'],result['history'])
+        self.assertEqual(app.load(key)[1]['approval'],state['approval'])
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'transfer'))
+
+    def test_interrupted_after_charge_cannot_refund_or_replay(self):
+        folder,state=self.interrupt_admission(charged=True)
+        charges=rows(self.store,'reservation')
+        self.assertEqual(len(charges),1)
+        self.assertEqual(type(self.app)(self.path).view(state['id'])['phase'],'decision_required')
+        with self.assertRaises(ValueError):
+            self.launch_original(self.app,state['id'],'run',state['claim'])
+        self.assertEqual(rows(self.store,'reservation'),charges)
+        self.assertFalse(rows(self.store,'transfer'))
+
+    def test_pending_stop_survives_restart(self):
+        folder,state=self.interrupt_admission()
+        bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        with cancel.boundary(bound):
+            cancel.request(bound,'Stop before admission')
+        app=type(self.app)(self.path)
+        self.assertEqual(app.view(state['id'])['phase'],'stopped')
+        self.assertEqual(app.load(state['id'])[1]['approval'],state['approval'])
+        self.assertFalse(rows(self.store,'transfer') or rows(self.store,'reservation'))
+
+    def test_conflicting_launch_evidence_blocks_recovery(self):
+        folder,state=self.interrupt_admission()
+        durable(folder/(state['claim']+'.process.json'),dict(pid=os.getpid(),claim=state['claim']))
+        with self.assertRaisesRegex(ValueError,'Conflicting admission evidence'):
+            type(self.app)(self.path).view(state['id'])
+        self.assertEqual(self.app.load(state['id'])[1],state)
+        self.assertFalse(rows(self.store,'transfer'))
+
+    def test_recovery_cross_checks_transfer_even_without_local_receipt(self):
+        folder,state=self.interrupt_admission(charged=True)
+        with self.store._locked() as journal:
+            journal.append('transfer',dict(seal=state['admission']['seal'],receipt=sha('conflict')))
+        with self.assertRaisesRegex(ValueError,'transfer evidence'):
+            self.app.view(state['id'])
+        self.assertEqual(self.app.load(state['id'])[1],state)
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+
+    def test_pending_stop_crash_preserves_existing_proof(self):
+        folder,state=self.interrupt_admission()
+        bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        with cancel.boundary(bound):
+            cancel.request(bound,'Stop during reservation')
+        proof=folder/(state['claim']+'.stop-complete.json')
+        durable(proof,dict(scope_hash=bound['hash'],kind='not_started',at=time.time()),exclusive=True)
+        original=proof.read_bytes()
+        self.assertEqual(type(self.app)(self.path).view(state['id'])['phase'],'stopped')
+        self.assertEqual(proof.read_bytes(),original)
+
+    def test_stop_during_live_admission_does_not_launch(self):
+        view=self.draft()
+        self.configure_console(view)
+        def stop(app,key,operation,claim):
+            state=app.load(key)[1]
+            app.request_stop(key,dict(binding=state['cancel_scope_hash'],reason='Stop now'))
+            self.launch_original(app,key,operation,claim)
+        with patch.object(type(self.app),'launch',stop):
+            result=self.approve(view)
+        self.assertEqual(result['phase'],'stopped')
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'transfer'))
+
+    def test_missing_pair_cannot_fall_back_or_close_without_proof(self):
+        view=self.draft()
+        self.configure_console(view)
+        def disconnect(app,key,operation,claim):
+            for path in gate._paths():
+                path.unlink()
+            self.launch_original(app,key,operation,claim)
+        with patch.object(type(self.app),'launch',disconnect),self.assertRaises(FileNotFoundError):
+            self.approve(view)
+        state=self.app.load(view['id'])[1]
+        self.assertEqual(state['phase'],'admitting')
+        with self.assertRaises(ValueError):
+            self.launch_original(self.app,state['id'],'run',state['claim'])
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'transfer'))
+
+    def test_stop_after_baseline_check_precedes_charge(self):
+        view=self.draft()
+        self.configure_console(view)
+        key=view['id']
+        pristine=gate._Ticket.pristine
+        stopped=[]
+        def stop_after_check(ticket):
+            pristine(ticket)
+            state=self.app.load(key)[1]
+            if state['phase']=='admitting':
+                result=self.app.request_stop(key,dict(binding=state['cancel_scope_hash'],reason='Stop before charge'))
+                stopped.append(result['phase'])
+        with patch.object(type(self.app),'launch',self.launch_original),patch.object(gate._Ticket,'pristine',stop_after_check):
+            result=self.approve(view)
+        self.assertEqual(stopped,['stopped'])
+        self.assertEqual(result['phase'],'stopped')
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'stage') or rows(self.store,'transfer'))
+
+    def expire_local_before_charge(self,operation):
+        import bounded_clock
+        request=dict(goal='Fixture',seconds=60,cycles=3,client_id='expires-before-reservation')
+        key=sha(dict(profile=str(self.path),client=request['client_id']))[:32]
+        if operation=='run':
+            self.app.create(request)
+            view=self.process()
+            self.configure_console(view)
+        else:
+            configure(self,'console',{'console':[str(self.path),key,'plan',1,request,[],None,None]})
+        real_sample=bounded_clock.sample
+        pristine=gate._Ticket.pristine
+        expire=[]
+        def checked(ticket):
+            pristine(ticket)
+            if self.app.folder(key).exists() and self.app.load(key)[1]['phase']=='admitting':
+                expire.append(True)
+        def sample(wall,tick,end,until):
+            now,mono,left=real_sample(wall,tick,end,until)
+            # The shared window is still live. Only the shorter local clock expires.
+            return now,mono,(-1 if expire and end-wall<90 else left)
+        with patch.object(type(self.app),'launch',self.launch_original),patch.object(gate._Ticket,'pristine',checked),patch.object(bounded_clock,'sample',sample):
+            result=self.approve(view) if operation=='run' else self.app.create(request)
+        self.assertTrue(expire)
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'stage') or rows(self.store,'transfer'))
+        self.assertEqual(result['phase'],'decision_required' if operation=='run' else 'draft_failed')
+        self.assertEqual(result['history'][-1]['kind'],'dispatch_not_started')
+
+    def test_approval_expires_after_preflight_before_charge(self):
+        self.expire_local_before_charge('run')
+
+    def test_planning_expires_after_preflight_before_charge(self):
+        self.expire_local_before_charge('plan')
+
+    def test_busy_journal_cannot_drop_a_stop(self):
+        folder,state=self.interrupt_admission()
+        bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
+        with self.store._locked():
+            self.app.request_stop(state['id'],dict(binding=bound['hash'],reason='Stop under contention'))
+            self.assertTrue(cancel.requested(bound))
+            self.assertFalse((folder/(state['claim']+'.stop-complete.json')).exists())
+        self.assertEqual(self.app.view(state['id'])['phase'],'stopped')
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'transfer'))
+
+    def test_busy_journal_defers_recovery_without_mutating_approval(self):
+        folder,state=self.interrupt_admission()
+        with self.store._locked():
+            self.assertEqual(self.app.view(state['id'])['phase'],'admitting')
+            self.assertEqual(self.app.load(state['id'])[1],state)
+        self.assertEqual(self.app.view(state['id'])['phase'],'decision_required')
+        self.assertFalse(rows(self.store,'reservation') or rows(self.store,'transfer'))
+
+    def test_ambiguous_failure_after_admission_stays_blocked(self):
+        view=self.draft()
+        self.configure_console(view)
+        with patch.object(type(self.app),'launch',self.launch_original),patch.object(gate,'spawn',side_effect=OSError('uncertain')):
+            result=self.approve(view)
+        self.assertEqual(result['phase'],'stopping')
+        self.assertIn('dispatch_admitted',[e['kind'] for e in result['history']])
+        self.assertNotIn('dispatch_not_started',[e['kind'] for e in result['history']])
+        self.assertEqual(len(rows(self.store,'reservation')),1)
+        self.assertTrue(self.app.listing()[0]['blocks_new_work'])
+
     def test_stale_console_authority_before_approval(self):
         view=self.draft()
         self.configure_console(view)

@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[M3.3 admission recovery](docs/13-shared-journal.md) keeps an approved console request out of the running phase until it obtains capacity. Isolated tests cover slot loss, interrupted admission and stop recovery. Missing or conflicting proof blocks automatic recovery. No retry, refund or slot release is enabled.
+
 [M3.3 dispatch checks](docs/13-shared-journal.md) connect existing launchers to a single pinned reservation in isolated fixtures. Tests cover parent receipts, stop, expiry and rejected retries. Configuration is absent by default. Existing grants and limits stay in force. Parallel workers and operating services remain outside this stage.
 
 [M3.2 reservations](docs/13-shared-journal.md) account for shared seconds, cycles, slots and resources under the journal lock. Synthetic tests cover races, expiry, cancellation and interrupted writes. No dispatch or live limits are enabled.
@@ -654,6 +656,8 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M3.3 접수 복구](docs/13-shared-journal.md)는 승인된 콘솔 요청이 실행 자리를 확보한 뒤에만 실행 단계로 전환합니다. 슬롯 경합, 접수 중단과 중지 복구를 격리 시험합니다. 증거가 없거나 충돌하면 자동 복구를 차단합니다. 재시도, 환급이나 슬롯 반환은 활성화하지 않습니다.
 
 [M3.3 실행 검사](docs/13-shared-journal.md)는 격리 시험에서 기존 실행 경로를 고정된 단일 예약에 연결합니다. 상위 프로세스 영수증, 중지, 만료와 재시도 차단을 시험합니다. 기본 상태에서는 설정이 없으며 기존 승인과 한도가 유지됩니다. 병렬 작업자 실행과 운영 서비스는 이번 단계에서 제외합니다.
 

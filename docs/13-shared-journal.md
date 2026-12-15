@@ -32,6 +32,23 @@ The owner approved implementation and isolated regression on 2026-12-16. The opt
 - The earliest applicable deadline bounds command time. Stop and expiry are checked again before launch. A proven stop or timeout escaping the outer route before any dispatch attempt records `not_started`. An ambiguous attempt retains its reservation. No retry, refund or slot release follows either outcome. Preserve all process and publication evidence. Controlled overlap and release after verified termination remain outside M3.3.
 - Run `python -B -m unittest discover -s tests -p 'test_shared*.py'` and `python -B -m unittest discover -s tests`. Temporary Git repositories, synthetic providers and controlled subprocesses exercise nested dispatch, drift, deadlines, denial, stop and human handoff. These tests cannot establish operating readiness, OS isolation or safe parallel execution.
 
+
+### Admission recovery before M3.4
+
+Only managed direct console requests use this transition. The original grant, planning or approval clocks, cycle limit, cancellation scope and shared charges survive contention and restarts. The resident handoff retains its own existing admission protocol. After checking the target, direct dispatch acquires the cancellation boundary before the journal lock. It checks the original stop and local clocks again immediately before charging. A stop accepted first or an expired local deadline prevents that charge.
+
+| Observation | Controller action |
+|---|---|
+| The slot or resource is occupied at preview | Refuse before recording direct approval. Preserve the draft and all earlier records. |
+| The slot or resource is taken after preview | The request is in `admitting`. Keep the approval and record `dispatch_not_started` after verifying the evidence. Show `decision_required` for execution or `draft_failed` for planning. No worker or branch starts. |
+| The caller disappears during admission | Refresh the goal in the original console. If the intake lock is free, the controller checks the claim, scope, last event, original pin, allocation and process evidence under the cancellation and action locks. A pending request with verified non-launch closes once. A completed charge stays spent. |
+| A stop arrives during admission | Store the stop before waiting for proof. A busy journal defers confirmation. Refresh after contention clears. Only matching `not_started` evidence can complete this pending stop. |
+| `dispatch_admitted` exists, or the evidence conflicts | A process may have started. Preserve the existing stop and termination checks. No missing receipt proves termination. |
+
+**Operator procedure.** Refreshing reads or reconciles the original request without relaunching. If the owner still holds the intake lock, leave the request in place. If pins or records are missing, inconsistent or unreadable, keep the goal blocked. Compare the original console history, scope, process and stop receipts, shared reservation and transfers, work-item allocation and any publication evidence. Use the existing stop path for a live claim. Never delete evidence, signal an unverified PID, recreate a grant or free a slot to clear an alert. Older `executing` or `stopping` records lack the new admission proof and still require operator reconciliation. A follow-up needs separate approval.
+
+Run `python -B -m unittest discover -s tests -p test_shared_dispatch.py` for deterministic ordering of distinct allocations, restart before and after a charge, conflicting receipts and stop interruption. The competing allocation only writes a reservation. The tests do not start parallel workers or activate operating services.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -66,3 +83,19 @@ The owner approved implementation and isolated regression on 2026-12-16. The opt
 - 직접 실행, 콘솔 인계, 상주 실행과 순차 실행은 기존 로컬 잠금과 승인 마감을 유지합니다. 관리 대상 상주 실행은 한 차례만 확인합니다. 큐는 작업 하나만 허용합니다. 기존 개발, 전달, 품질, 노드, 답변과 검토 경로에는 일치하는 상위 실행이나 명시적인 시작 경로 등록이 필요합니다. 소유권이 불명확하면 차단합니다. 초안 작성과 검토 복구는 작업의 수리 횟수 상한이 영입니다. 복구는 별도 승인이 계속 필요합니다. Simulator 실행에는 `simulator` 점유가 필요합니다. 기존 게시, 검증, CI와 사람의 검토 규칙이 적용됩니다.
 - 적용되는 마감 중 가장 이른 시점으로 명령 시간을 제한합니다. 시작 직전에 중지와 만료를 다시 확인합니다. 실행 시도 전에 중지나 시간 초과가 확인되어 최상위 호출이 중단되면 `not_started`를 기록합니다. 시작 여부가 불명확하면 예약을 유지합니다. 두 경우 모두 재시도, 환급이나 슬롯 반환은 없습니다. 모든 프로세스와 게시 증거를 보존하세요. 통제된 동시 실행과 종료 확인 후 반환은 M3.3 범위 밖입니다.
 - `python -B -m unittest discover -s tests -p 'test_shared*.py'`와 `python -B -m unittest discover -s tests`를 실행합니다. 임시 Git 저장소, 모의 공급자와 통제된 하위 프로세스로 중첩 실행, 입력 변경, 마감, 거부, 중지와 사람에게 인계하는 과정을 시험합니다. 이 시험으로 운영 준비, 운영체제 격리 또는 안전한 병렬 실행을 입증할 수 없습니다.
+
+### M3.4 진입 전 접수 복구
+
+관리 대상의 직접 콘솔 요청에만 이 전환을 적용합니다. 경합과 재시작이 발생해도 원래 승인, 계획 또는 승인 시계, 주기 한도, 중지 범위와 공유 차감을 유지합니다. 상주 인계는 기존 접수 절차를 유지합니다. 직접 실행은 대상 확인 후 저널 잠금에 앞서 중지 경계 잠금을 확보합니다. 차감 직전에 원래 중지 요청과 로컬 시계를 다시 확인합니다. 먼저 수락된 중지 요청이 있거나 로컬 기한이 만료됐으면 차감하지 않습니다.
+
+| 관측 상황 | 컨트롤러 동작 |
+|---|---|
+| 사전 검사에서 슬롯이나 자원이 사용 중임 | 직접 승인을 기록하기 전에 거절합니다. 초안과 이전 기록은 모두 보존합니다. |
+| 사전 검사 후 다른 할당이 슬롯이나 자원을 선점함 | 요청은 `admitting` 단계입니다. 승인을 유지하고 증거를 확인한 뒤 `dispatch_not_started`를 기록합니다. 실행 요청은 `decision_required`, 계획 요청은 `draft_failed`로 표시합니다. 작업자를 시작하거나 브랜치를 만들지 않습니다. |
+| 접수 중 호출자가 종료됨 | 원래 콘솔에서 목표를 새로 고칩니다. 접수 잠금이 비어 있으면 중지 경계와 동작 잠금 아래에서 실행권, 범위, 마지막 이벤트, 원래 설정 해시, 할당과 프로세스 증거를 대조합니다. 시작되지 않았음이 확인된 대기 요청은 한 번만 정리합니다. 이미 차감한 한도는 유지합니다. |
+| 접수 중 중지 요청이 도착함 | 증거 확인에 앞서 중지를 저장합니다. 저널 사용 중에는 확인을 미룹니다. 경합이 해소되면 새로 고칩니다. 이 대기 상태에서는 일치하는 `not_started` 증거가 있어야 중지를 완료합니다. |
+| `dispatch_admitted` 기록이 있거나 증거가 충돌함 | 프로세스가 시작됐을 수 있습니다. 기존 중지와 종료 검사를 유지합니다. 영수증이 없다는 사실만으로 종료를 입증할 수 없습니다. |
+
+**운영자 절차.** 새로 고침은 원래 요청을 조회하거나 대조하며 다시 실행하지 않습니다. 기존 호출자가 접수 잠금을 유지하면 요청을 그대로 둡니다. 설정 해시나 기록이 누락되거나 일치하지 않거나 읽을 수 없으면 해당 목표를 차단한 상태로 유지합니다. 원래 콘솔 이력, 범위, 프로세스와 중지 영수증, 공유 예약과 인계, 작업 항목 할당 및 게시 증거를 대조합니다. 활성 실행권에는 기존 중지 절차를 사용합니다. 경고 해제를 위해 증거를 삭제하거나 미확인 PID에 신호를 보내거나 승인을 재생성하거나 슬롯을 반환하지 않습니다. 이전 `executing` 또는 `stopping` 기록에는 새 접수 증거가 없으므로 계속 운영자의 대조가 필요합니다. 후속 작업은 별도 승인을 받아야 합니다.
+
+`python -B -m unittest discover -s tests -p test_shared_dispatch.py`로 서로 다른 할당의 실행 순서, 차감 전후 재시작, 영수증 충돌과 중지 처리 중단을 시험합니다. 경쟁 할당은 예약만 기록합니다. 시험에서 병렬 작업자를 시작하거나 운영 서비스를 활성화하지 않습니다.
