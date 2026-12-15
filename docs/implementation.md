@@ -1,6 +1,10 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+[M2.1](11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487, including Release Simulator UI. Local CoreSimulator remains unavailable. Activation is disabled.
+
+2026-12-15 · [W4/W5 M0](09-w4-w5-baseline.md) records separate main and feature baselines, test limits and draft contracts. The owner accepted M0. [M1](10-project-registration.md) adds disabled registration and project-scoped review. Local registration and synthetic review passed. Network-bound tests require CI. No live pilot.
+
 > Current W1 status: the bounded recovery pilot reached `ready_for_merge_approval` at CoRA `81b1e21`: actual worker, checks, Chrome, independent review, automatic commit/push, exact-head push CI and report all passed. The original 3600-second/five-cycle grant consumed two cycles. Frozen W1 evaluation passed 18/18 and independent milestone review passed all 12 criteria; no PR or merge.
 
 > Historical status before the 60-minute trial: implementation candidate; the owner-authorized additional 30-minute/three-cycle trial also stopped incomplete. All three candidates passed 31 focused, 21 quality, 484 full tests and real Chrome/frozen F1 validation, but independent review rejected documentation provenance. Six actual cycles are preserved in total. W01/W17 remain incomplete; no PR or target merge. Earlier entries below are historical.
@@ -1198,7 +1202,11 @@ Validation: 361 tests passed in three fixed groups before final proof hardening.
 <!-- document-language: ko -->
 # 한국어 번역
 
+[M2.1](11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 2855487의 [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 Release 시뮬레이터 UI까지 통과했다. 로컬 CoreSimulator는 여전히 접근할 수 없다. 활성화는 보류한다.
+
 # 컨트롤러 분리 구현 기록
+
+2026-12-15 · [W4/W5 M0](09-w4-w5-baseline.md)에 main과 기능 브랜치별 기준, 테스트 한계 및 계약 초안을 기록했다. 사용자가 M0를 승인했다. [M1](10-project-registration.md)에서 비활성 등록과 프로젝트별 검토를 추가했다. 로컬 등록과 합성 검토는 통과했다. 네트워크가 필요한 검사는 CI에서 확인한다. 실제 파일럿은 진행하지 않았다.
 
 > 현재 W1 상태: 제한된 복구 파일럿은 CoRA `81b1e21`에서 `ready_for_merge_approval`에 도달했다.
 > 실제 작업자·검사·Chrome·독립 검토·자동 commit/push·정확한 HEAD의 push CI·보고서가 모두 통과했다.

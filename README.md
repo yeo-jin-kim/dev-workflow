@@ -1,6 +1,10 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[M2.1](docs/11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487, including Release Simulator UI. Local CoreSimulator remains unavailable. Activation is disabled.
+
+[W4/W5 architecture baseline and draft contracts](docs/09-w4-w5-baseline.md) · [M1 registration](docs/10-project-registration.md) is available for dry preparation. Mobile delivery and parallel execution remain disabled.
+
 Independent local development orchestration. Target repositories do not import
 or depend on this repository. Python 3.9+ on macOS/Linux; standard library only.
 
@@ -639,7 +643,11 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 <!-- document-language: ko -->
 # 한국어 번역
 
+[M2.1](docs/11-validation-adapters.md)에서 브라우저 프로필의 Chrome 의무를 유지하고 입력을 고정한 iOS 시뮬레이터 어댑터를 추가했다. 합성 전달은 통과했다. 2855487의 [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853)에서 Release 시뮬레이터 UI까지 통과했다. 로컬 CoreSimulator는 여전히 접근할 수 없다. 활성화는 보류한다.
+
 # dev-workflow
+
+[W4/W5 아키텍처 기준 및 계약 초안](docs/09-w4-w5-baseline.md) · [M1 등록](docs/10-project-registration.md)으로 실행 없이 준비할 수 있다. 모바일 전달과 병렬 실행은 아직 비활성 상태다.
 
 독립적인 로컬 개발 실행 제어 저장소다. 대상 프로젝트는 이 저장소를 가져오거나
 의존하지 않는다. macOS/Linux의 Python 3.9+와 표준 라이브러리만 사용한다.

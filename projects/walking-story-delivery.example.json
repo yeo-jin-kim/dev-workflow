@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "id": "walking-story",
+  "name": "Walking Story",
+  "enabled": false,
+  "description": "Simulator persistence smoke only. No device AI, microphone or sensors. / 시뮬레이터 저장 확인 전용. 기기 AI·마이크·센서 제외.",
+  "delivery": {
+    "mode": "branch_report",
+    "repository": "yeo-jin-kim/walking-story",
+    "remote": "origin",
+    "base": "main",
+    "required_gates": [
+      {
+        "workflow": "Mobile checks",
+        "job": "javascript",
+        "event": "push"
+      }
+    ]
+  },
+  "allowed_prefixes": [
+    "mobile/src/",
+    "mobile/tests/",
+    "docs/"
+  ],
+  "target": "/ABSOLUTE/PATH/TO/walking-story",
+  "max_seconds": 3600,
+  "max_cycles": 5,
+  "planning_seconds": 300,
+  "checks": [
+    [
+      "git",
+      "diff",
+      "--check"
+    ]
+  ],
+  "context_files": [
+    "AGENTS.md",
+    "mobile/AGENTS.md",
+    "docs/design-and-implementation.md",
+    "docs/user-instruction-log.md",
+    "docs/device-validation.md"
+  ],
+  "validation": {
+    "adapter": "ios_simulator",
+    "device_required": false,
+    "inputs": {
+      ".github/workflows/mobile.yml": "d7cc85d7ee1ec01b524cd59923e8f6ca0c28d92a0ee891a158751bbd150a6f1f",
+      "ci/StorySmoke.swift": "69f047ac9abd8cd7a30f49a0969c2dc6c3758df27a22ea236a5128f793ae309e",
+      "ci/add_ui_target.rb": "9d8df0e0372715f4e6884135045bead92da285110744bc84831f361d62e13cc7",
+      "ci/ios_check.py": "6ea67b04979c57ea85efebeea0a584688cd394fe7d2cee18098fb92db96faee9",
+      "mobile/package-lock.json": "f17767cfc8d9564097d844e979aa4031ace3a2638f67a8887d39f9f90a107880",
+      "mobile/package.json": "7508114c200baf7d59efc65657d8665e3dbb411e85871471a7ec4671447fa903",
+      "mobile/scripts/patch-expo-jsi.cjs": "f8969f8bef498a74c3afdaf5b4e4c50efde1037cd32cc79909652327ce57270a"
+    }
+  }
+}
