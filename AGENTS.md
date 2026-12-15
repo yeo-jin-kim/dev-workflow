@@ -19,12 +19,34 @@ Commit/push does not mean acceptance, merge or deployment. Never force-push,
 publish private logs/source data, or bypass review to claim completion.
 
 ## Solo-development delivery policy
-Owner approved branch/report delivery as the default. Prepare a verified dedicated
-branch, commit/push and a revision-bound merge-decision report. Keep independent
-review, documentation and required push-CI gates. PRs are optional and created
-only when explicitly selected for the project/task; a missing PR is not a failure.
-Actual target merge still requires owner authorization for the concrete revision.
 
+The owner authorized the maintaining agent on 2026-12-15 to fast-forward
+`dev-workflow` main after each verified stage of approved work. This covers
+documentation, tests, routine fixes and features that preserve existing policy.
+No further approval is needed for an eligible stage. Apply these steps in order.
+
+1. Isolate one complete change on a dedicated branch. Update both languages,
+   run relevant local checks and regressions, and commit and push after validation.
+   A PR is optional unless the task explicitly requires one.
+2. Obtain independent review of the exact candidate, check documentation and
+   require successful push CI for that SHA on that branch. Record the base and
+   candidate SHAs, diff, checks, review, limitations and decision in the stage report.
+3. Recheck both remote refs and ancestry. If either ref moved, required evidence
+   is missing or a check or review blocks delivery, stop integration. Resolve
+   findings and revalidate the affected evidence before proceeding.
+4. Fast-forward main only to the verified SHA. Never force or silently resolve
+   divergence. Confirm remote main and its push CI at that SHA, record the outcome
+   and stop further integration if verification fails.
+
+Separate owner approval remains mandatory for changes to approval rules or
+execution limits, live pilots, external service activation, LaunchAgent
+installation or execution, deployment and destructive operations. W5 parallel
+execution also requires owner acceptance of M2 first. If a stage mixes eligible
+and reserved work, separate it or hold it for approval.
+
+Workers and runtime jobs gain no merge rights. Target repositories still require
+owner authorization for the concrete revision. Preserve human acceptance gates,
+original grants, deadlines, cycle limits and immutable evidence.
 
 ## Bilingual documentation
 
@@ -72,11 +94,31 @@ commit/push는 승인·병합·배포를 뜻하지 않는다. 강제 push, 비�
 
 ## 1인 개발 결과 전달 정책
 
-사용자는 브랜치·보고서 전달을 기본값으로 승인했다. 검증된 전용 브랜치를 준비해
-commit/push하고 해당 버전에 연결된 병합 결정 보고서를 만든다. 독립 검토·문서 검토·필수
-push CI 게이트는 유지한다. PR은 선택 사항이며 프로젝트·작업에서 명시적으로 선택했을 때만
-만든다. PR이 없다는 이유로 실패 처리하지 않는다.
-대상에 실제 병합하려면 구체적인 버전에 대한 사용자 승인이 여전히 필요하다.
+사용자는 2026-12-15에 유지보수 담당 에이전트가 승인된 작업을 단계별로 검증한 뒤
+`dev-workflow` main에 fast-forward로 병합하도록 승인했다. 문서, 테스트, 일반 오류
+수정, 기존 정책을 유지하는 기능 확장이 대상이다. 조건을 충족하는 단계는 추가 승인 없이
+다음 순서로 처리한다.
+
+1. 독립적으로 완결되는 변경 하나를 전용 브랜치에 분리한다. 두 언어의 문서를 갱신하고
+   관련 로컬 검사와 회귀 검사를 실행한다. 검증 후 커밋하고 푸시한다. 작업에서 명시적으로
+   요구하지 않으면 PR은 선택 사항이다.
+2. 정확한 후보에 대해 독립 검토와 문서 검사를 거치고 해당 브랜치와 SHA의 푸시 CI 성공을
+   확인한다. 단계별 보고서에 기준과 후보 SHA, 차이, 검사, 검토, 한계와 결정을 기록한다.
+3. 원격 양쪽 참조와 조상 관계를 다시 확인한다. 참조가 바뀌거나 필수 근거가 없거나 검사
+   또는 검토에서 차단 사항이 발견되면 병합을 중단한다. 문제를 해결하고 영향받은 근거를
+   다시 검증한 뒤 진행한다.
+4. 검증된 SHA로만 main을 fast-forward한다. 강제 푸시하거나 분기를 임의로 해소하지
+   않는다. 원격 main과 해당 SHA의 푸시 CI를 확인해 결과를 기록한다. 검증 실패 시
+   후속 병합을 중단한다.
+
+승인 규칙 또는 실행 한도 변경, 실제 파일럿, 외부 서비스 활성화, LaunchAgent 설치 또는
+실행, 배포와 파괴적 작업은 별도 사용자 승인이 필요하다. W5 병렬 실행은 사용자 승인을
+별도로 받아야 하며 그 전에 사용자가 M2 완료를 수락해야 한다. 한 단계에 자동 병합 대상과
+별도 승인 대상이 섞이면 분리하거나 승인까지 보류한다.
+
+작업자와 실행 중인 작업에는 병합 권한이 생기지 않는다. 대상 저장소는 구체적인 버전에 대한
+사용자 승인이 여전히 필요하다. 사용자 수락 절차, 기존 승인, 마감, 수정 횟수 한도와
+불변 근거를 보존한다.
 
 ## 영문·한글 병기 문서
 
