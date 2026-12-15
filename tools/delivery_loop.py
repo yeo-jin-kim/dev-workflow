@@ -1,4 +1,5 @@
 """W1 opt-in branch/report delivery. Legacy standalone behavior is unchanged."""
+import shared_dispatch as shared
 import argparse
 import copy
 import hashlib
@@ -92,11 +93,15 @@ class Delivery:
         for path in self.contract['allowed_paths']:
             if Path(path).is_absolute() or '..' in Path(path).parts:
                 raise ValueError('Task publication paths must be target-relative.')
+        if shared.managed():
+            shared.check(target=self.root,cycles=cycles,branch=self.project['delivery']['head'])
         self.dir.mkdir(parents=True, exist_ok=True)
         self.state_file = self.dir / 'state.json'
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
         if self.state and self.state.get('schema_version') != 2:
             raise ValueError('Legacy states are preserved; create a new W1 run instead of migrating complete.')
+        if self.state and shared.managed():
+            self.check_remaining_cycles(self.state['budget'])
         if not self.state:
             self.state = {'schema_version': 2, 'run_id': uuid.uuid4().hex, 'state_dir': str(self.dir),
                           'target': str(self.root), 'baseline_head': git(self.root, 'rev-parse', 'HEAD'),
@@ -136,6 +141,8 @@ class Delivery:
                 old_contract_hash = parent.get('controls', {}).get('protected', {}).get(str(self.contract_path))
                 if old_contract_hash != hashlib.sha256(self.contract_path.read_bytes()).hexdigest():
                     raise ValueError('Linked pilot must preserve the exact task contract.')
+                if shared.managed():
+                    self.check_remaining_cycles(parent['budget'])
                 self.state['budget'] = copy.deepcopy(parent['budget'])
                 self.state['attempts'] = copy.deepcopy(parent.get('attempts', []))
                 self.state['parent_budget'] = {'state_file': str(parent_path), 'reason': link['reason'],
@@ -212,6 +219,12 @@ class Delivery:
         self.folder = self.dir / ('preflight-%03d' % len(list(self.dir.glob('preflight-*'))))
         self.recorder = Recorder(self.root, self.state, self.persist, self.budget, self.folder, self.guard)
         self.publisher = Publisher(self.recorder, self.project['delivery'], self.contract, self.state, self.persist)
+
+    def check_remaining_cycles(self, budget):
+        maximum, used = budget['max_cycles'], budget['cycles']
+        if type(maximum) is not int or type(used) is not int or not 0 <= used <= maximum:
+            raise ValueError('Invalid persisted cycle accounting')
+        shared.check(cycles=maximum-used)
 
     def journal_bindings(self, parent_path, link):
         external = [Path(p).resolve() for p in self.project.get('protected_files', [])]
@@ -592,6 +605,7 @@ class Delivery:
                 self.persist()
 
     def run(self):
+        shared.check(target=self.root,cycles=self.cycles)
         if self.state['status'] in {'decision_required', 'budget_exhausted', 'incomplete_published'}:
             raise ValueError('Stopped run requires recorded explicit resolution/new linked authorization; restart is not approval.')
         try:
@@ -618,6 +632,8 @@ class Delivery:
                 if feedback is None:
                     return self.state
             while True:
+                if shared.managed():
+                    self.check_remaining_cycles(self.state['budget'])
                 cycle = self.budget.cycle()
                 folder = self.dir / ('attempt-%03d' % cycle)
                 self.recorder_at(folder)
@@ -670,8 +686,14 @@ def main():
         print(json.dumps({'status_as_recorded': data['status'], 'report': data.get('report'),
                           'note': 'Historical snapshot; run performs live input/remote revalidation.'}))
         return
+    return dispatch(args, project, folder)
+
+
+@shared.route('delivery', lambda args,project,folder: [str(project),str(folder),args.codex,args.max_cycles])
+def dispatch(args, project, folder):
     cfg = json.loads(project.read_text())
     target = (ROOT / cfg['root']).resolve()
+    shared.check(target=target,cycles=args.max_cycles)
     locks = ROOT / '.local/locks'
     locks.mkdir(parents=True, exist_ok=True)
     with lock(locks / hashlib.sha256(str(target).encode()).hexdigest()):

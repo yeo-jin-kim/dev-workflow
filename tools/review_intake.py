@@ -1,4 +1,5 @@
 """Explicit private review-file intake into the existing bounded W2/W1 pipeline."""
+import shared_dispatch as shared
 import argparse
 import copy
 import hashlib
@@ -281,6 +282,7 @@ def prepare(review_path, policy_path, record_id=None, baseline_observation=None,
         return receipt
 
 
+@shared.route('review-intake', lambda key: key)
 def run(key):
     base, journal = locations(key)
     with lock(journal.parent/'intake.lock'):
@@ -295,6 +297,7 @@ def run(key):
         state_dir = ROOT/'.local/review-runs'/key
         if receipt['phase'] == 'started' and not (state_dir/'state.json').exists():
             raise ValueError('Previously dispatched state is missing; no allowance regeneration.')
+        shared.expected('queue', [str(base/'queue.json'), str(base/'approval.json'), str(state_dir)])
         if receipt['phase'] == 'prepared':
             if state_dir.exists():
                 raise ValueError('Unowned dispatch state already exists; do not adopt or reset it.')

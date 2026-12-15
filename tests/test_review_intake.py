@@ -33,7 +33,7 @@ class IntakeTests(unittest.TestCase):
         (self.control/'.gitignore').write_text('.local/\n__pycache__/\n')
         (self.control/'projects').mkdir()
         (self.control/'tools').mkdir()
-        for name in ('review_replay_gate.py','delivery_evidence.py','development_loop.py'):
+        for name in ('review_replay_gate.py','delivery_evidence.py','development_loop.py','shared_dispatch.py'):
             shutil.copyfile(Path(intake.__file__).with_name(name),self.control/'tools'/name)
         self.project = self.control/'projects/repair.json'
         shutil.copyfile(self.f.project, self.project)

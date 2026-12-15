@@ -1,4 +1,5 @@
 """Goal drafting, revision-bound approval and private history above workflow_jobs."""
+import shared_dispatch as shared
 import argparse,copy,hashlib,json,os,re,shutil,subprocess,sys,time,uuid,signal
 from pathlib import Path
 import workflow_jobs as jobs
@@ -121,6 +122,19 @@ class Console:
         event={'sequence':s.get('event_count',0)+1,'previous':s.get('event_head'),'kind':kind,'at':time.time(),'data':data};event['hash']=jobs.sha(event)
         save(folder/'history'/(str(event['sequence']).zfill(6)+'.json'),event,exclusive=True)
         s.update(event_count=event['sequence'],event_head=event['hash'],updated_at=event['at']);s.pop('state_hash',None);s['state_hash']=jobs.sha(s);save(folder/'state.json',s)
+    def dispatch_subject(self,state,operation,include=None):
+        if operation=='run' and include is None:
+            include=state['approval']['include_inherited']
+        return [str(self.path),state['id'],operation,state['revision'],state['request'],
+                state['directions'],state.get('draft_hash'),include]
+
+    def launch_subject(self,key,operation,claim):
+        _,state,_=self.load(key)
+        if (state['claim']!=claim or state['phase']!=dict(plan='planning',run='executing')[operation]
+                or cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])['value']['claim']!=claim):
+            raise ValueError('Stale console launch claim')
+        return self.dispatch_subject(state,operation)
+
     def create(self,data,parent=None):
         if set(data)!={'goal','seconds','cycles','client_id'}:raise ValueError('Goal and bounded limits only')
         goal=text(data['goal']);client=text(data['client_id'],80)
@@ -134,6 +148,9 @@ class Console:
                 if s['request']!=data or s.get('parent_id')!=(parent.get('goal_id') if parent else None):raise ValueError('Existing goal request differs')
                 return self.view(key)
             self.available()
+            if shared.managed():
+                proposed=dict(id=key,revision=1,request=data,directions=parent['directions'] if parent else [])
+                shared.preview('console',self.dispatch_subject(proposed,'plan'),target=self.target)
             folder.mkdir(mode=0o700);(folder/'history').mkdir()
             s={'id':key,'profile_path':str(self.path),'project_target':str(self.target),'request':dict(data),'goal':goal,'phase':'draft','revision':0,'directions':copy.deepcopy(parent['directions']) if parent else [],'parent_id':parent['goal_id'] if parent else None,'created_at':time.time()}
             self.record(folder,s,'goal_created',{'goal':goal,'seconds':data['seconds'],'cycles':data['cycles']})
@@ -215,6 +232,9 @@ class Console:
                     if not isinstance(answers,dict) or set(answers)!={jobs.sha(q) for q in s.get('plan',{}).get('decisions',[])}:raise ValueError('Answer every displayed design question')
                     direction={'instruction':text(instruction) if instruction.strip() else '', 'answers':{k:text(v) for k,v in answers.items()}}
                     if not direction['instruction'] and not direction['answers']:raise ValueError('Enter a direction / 반영할 지시를 입력하세요')
+                    if shared.managed():
+                        proposed=dict(s,revision=s['revision']+1,directions=s['directions']+[direction],draft_hash=None)
+                        shared.preview('console',self.dispatch_subject(proposed,'plan'),target=self.target)
                     s['directions'].append(direction);s.update(phase='draft_failed',plan=None,draft_hash=None,reason='Previous draft invalidated; revised contract preparation pending / 이전 계약은 무효이며 새 계약 준비 중입니다');self.record(folder,s,'owner_direction',direction)
                 try:captured=context(self.path)
                 except (ValueError,OSError,subprocess.SubprocessError) as error:
@@ -243,6 +263,10 @@ class Console:
             if s['context']['baseline']['inherited_commits'] and not data['include_inherited']:raise ValueError('Explicitly approve publication of inherited baseline commits / 기존 변경의 후보 게시 포함 여부를 확인하세요')
             if jobs.sha(self.cfg)!=s['context']['profile_sha256']:raise ValueError('Restart the console after a profile change')
             resident=self.cfg.get('execution_dispatch')=='resident'
+            if shared.managed() and not resident:
+                job,request=self.dispatch_request(s)
+                shared.preview('console',self.dispatch_subject(s,'run',data['include_inherited']),
+                               work=(job,request,self.target,s['request']['cycles']))
             if resident:
                 from console_resident import runtime
                 pinned=runtime(probe=True)
@@ -341,14 +365,28 @@ class Console:
             raise ValueError('This approval requires resident admission')
         self._launch(key,operation,claim)
 
+    @shared.route('console', lambda self,key,operation,claim: self.launch_subject(key,operation,claim))
     def _launch(self,key,operation,claim):
+        if shared.managed():
+            _,current,_=self.load(key)
+            shared.check(target=self.target,pristine=True)
+            if operation=='run':
+                self._verify_dispatch(current)
         folder=self.folder(key);receipt=folder/(claim+'.process.json')
         if receipt.exists():raise ValueError('Launch receipt already exists; no duplicate launch')
         _,state,_=self.load(key);bound=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
         process=None;log=None
         try:
             log=(folder/(operation+'-'+claim+'.log')).open('ab')
-            with cancel.boundary(bound):process=subprocess.Popen([sys.executable,str(Path(__file__).resolve()),'process','--profile',str(self.path),'--id',key,'--operation',operation,'--claim',claim],cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True)
+            def final_guard():
+                import bounded_clock
+                if operation=='run':
+                    a=state['approval']
+                    bounded_clock.remaining(a['at'],a['monotonic'],a['deadline'],a['monotonic_deadline'])
+                else:
+                    b=state['planning_budget']
+                    bounded_clock.remaining(b['wall'],b['mono'],b['wall']+b['seconds'],b['mono']+b['seconds'])
+            with cancel.boundary(bound):process=shared.spawn([sys.executable,str(Path(__file__).resolve()),'process','--profile',str(self.path),'--id',key,'--operation',operation,'--claim',claim],cwd=jobs.ROOT,stdout=log,stderr=log,start_new_session=True,final_guard=final_guard)
             _LAUNCHED[claim]=process
             save(receipt,{'pid':process.pid,'claim':claim,'operation':operation,'at':time.time()},exclusive=True)
         except cancel.Cancelled:
@@ -416,6 +454,7 @@ class Console:
         cancel.check()
         if code:raise ValueError('Contract drafting did not complete; raw private log retained / 계약 작성이 완료되지 않았습니다')
         result=self.validate_plan(read(output));check_context(self.path,s['context']);return result
+    @shared.route('planner', lambda self,key,claim: [key,claim])
     def planner_child(self,key,claim):
         folder,s,_=self.load(key)
         if s.get('claim')!=claim or s['phase']!='planning':raise ValueError('Stale planner claim')
@@ -428,7 +467,21 @@ class Console:
         revision=str(s['revision'])
         return execute([executable,'exec','-C',str(self.target),'-s','read-only','--output-schema',str(jobs.ROOT/'schemas/goal-plan.schema.json'),'-o',str(folder/('plan-'+revision+'.json')),'-'],self.target,folder/('planner-'+revision+'.log'),left,prompt=(folder/('planner-prompt-'+revision+'.txt')).read_text())
 
+    def dispatch_request(self, state):
+        name='console-'+state['id']
+        path=jobs.ROOT/'projects/.local'/(name+'-policy.json')
+        key=jobs.sha({'policy':str(path.resolve()),'incident':name})
+        request={'incidentId':name,'route':'development','summary':state['plan']['summary'],'payload':{}}
+        return key,request
+
+    def _verify_dispatch(self,state):
+        key,request=self.dispatch_request(state)
+        shared.intake(key,request,self.target,state['request']['cycles'])
+
     def materialize(self,folder,s):
+        if shared.managed():
+            self._verify_dispatch(s)
+            shared.check(target=self.target,cycles=s['request']['cycles'],pristine=True)
         key=s['id'];plan=s['plan'];name='console-'+key;contract_path=jobs.ROOT/'contracts/.local'/(name+'.json');project_path=jobs.ROOT/'projects/.local'/(name+'.json');policy_path=jobs.ROOT/'projects/.local'/(name+'-policy.json');guide_path=jobs.ROOT/'projects/.local'/(name+'-guide.json')
         for path in [contract_path,project_path,policy_path,guide_path]:path.parent.mkdir(parents=True,exist_ok=True)
         contract={'id':name,'revision':s['revision'],'authorization':s['approval']['reference'],'goal':plan['goal']+('\nRegistered project boundary / 등록 대상 경계: '+self.cfg['description'] if self.cfg.get('description') else ''),'allowed_paths':plan['allowed_paths'],'criteria':plan['criteria'],'checks':self.cfg['checks'],'execution_limits':{'total_seconds_max':s['request']['seconds'],'max_cycles_max':s['request']['cycles']}}
@@ -444,9 +497,11 @@ class Console:
         policy['routes']['development']['console_scope']=project['console_scope']
         for path,value in [(contract_path,contract),(guide_path,plan['guide']),(project_path,project),(policy_path,policy)]:
             with cancel.boundary():
+                shared.check()
                 approval_remaining(folder,s['approval'])
                 save(path,value,exclusive=True)
         return policy_path,delivery['head'],{'incidentId':name,'route':'development','summary':plan['summary'],'payload':{}}
+    @shared.route('console-process', lambda self,key,operation,claim: [key,operation,claim])
     def process(self,key,operation,claim):
         _,state,_=self.load(key)
         scope=cancel.scope(state['cancel_scope'],state['cancel_scope_hash'])
@@ -483,6 +538,7 @@ class Console:
                         approval_remaining(folder,approved)
                         policy,branch,request=self.materialize(folder,s)
                         with cancel.boundary():
+                            shared.check(target=self.target,pristine=True,branch=branch)
                             approval_remaining(folder,approved)
                             git(self.target,'switch','-c',branch)
                         approval_remaining(folder,approved)

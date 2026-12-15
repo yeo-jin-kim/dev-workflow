@@ -1,4 +1,5 @@
 """Claim-bound cooperative stop gates; never signal a PID supplied by a caller."""
+import shared_dispatch as shared
 import contextlib,fcntl,hashlib,json,os,re,subprocess,threading,time,uuid
 from pathlib import Path
 ENV='DEV_WORKFLOW_CANCEL_SCOPE'
@@ -74,7 +75,7 @@ def start(argv,**kwargs):
     """Admission and actual spawn are ordered against durable stop acceptance."""
     s=scope()
     with boundary(s):
-        if not s:return subprocess.Popen(argv,**kwargs),None
+        if not s:return shared.spawn(argv,**kwargs),None
         s['ledger'].mkdir(exist_ok=True,mode=0o700);path=s['ledger']/(uuid.uuid4().hex+'.json')
         record={'scope_hash':s['hash'],'kind':'command','status':'admitting','argv':list(map(str,argv)),'parent':os.getpid(),'at':time.time()};save(path,record,exclusive=True)
         if not kwargs.get('start_new_session'):
@@ -83,7 +84,7 @@ def start(argv,**kwargs):
                 registration=read(entry);w=read(registration['job'])
                 if registration.get('scope_hash')==s['hash'] and w.get('scope_hash')==s['hash'] and w.get('status')=='running' and w.get('pgid')==os.getpgrp():
                     record['group_owner']={'kind':'watchdog','job':registration['job'],'pgid':w['pgid'],'watchdog':w['watchdog']};break
-        try:process=subprocess.Popen(argv,**kwargs)
+        try:process=shared.spawn(argv,**kwargs)
         except BaseException:
             record.update(status='launch_unverified');save(path,record);raise
         record.update(status='running',pid=process.pid,pgid=process.pid if kwargs.get('start_new_session') else os.getpgrp(),session=bool(kwargs.get('start_new_session')));save(path,record)

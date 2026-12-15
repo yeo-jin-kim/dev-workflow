@@ -1,4 +1,5 @@
 """Fixed internal stage for workflow_jobs; never accepts commands from requests."""
+import shared_dispatch as shared
 import argparse
 import os
 import hashlib
@@ -80,6 +81,7 @@ def deliver(folder,state,route,target,quality=False):
     validated_delivery(folder,state,d)
 
 
+@shared.route('worker', lambda key: key)
 def execute(key):
     _,state,_,_,_=jobs.load(key)
     binding=state.get('cancellation')
@@ -90,6 +92,7 @@ def execute(key):
 
 def _execute(key):
     folder,state,request,route,target=jobs.load(key)
+    shared.work_item(state)
     if route['engine'] != 'node' and os.getpid()==os.getpgrp():os.environ['DEV_WORKFLOW_GROUP_BOUNDARY']=str(os.getpgrp())
     if state['status']!='dispatched':raise ValueError('Only the durable single dispatch may invoke this stage')
     jobs.remaining(state);jobs.checkpoint(folder,state,'running')
