@@ -45,7 +45,17 @@ def deliver(folder,state,route,target,quality=False):
     with target_lock(target):
         d=Delivery(jobs.control_file(route['project'],'projects'),folder/'delivery',max(1,int(jobs.remaining(state))),state['max_cycles'])
         d.state['budget']['deadline']=min(d.state['budget']['deadline'],state['deadline'])
-        d.persist();d.preflight()
+        d.persist()
+        if 'integration' in route:
+            import integration_item
+            from dependency_rules import leases
+            plan = route['integration']
+            with leases(jobs.ROOT, plan['resources']):
+                d.preflight()
+                integration_item.run(d,folder,state,plan)
+                validated_delivery(folder,state,d)
+            return
+        d.preflight()
         if not quality:
             jobs.checkpoint(folder,state,'delivering',engine_state=str(d.state_file))
             d.run();validated_delivery(folder,state,d);return

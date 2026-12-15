@@ -47,7 +47,7 @@ def verification_environment(watchdog):
 
 def parent_inputs(key):
     folder, state, _, route, target = jobs.load(key, allow_controller_change=True)
-    if state['engine'] != 'delivery' or state['status'] not in {'decision_required', 'interrupted', 'budget_exhausted'}:
+    if 'integration' in route or state['engine'] != 'delivery' or state['status'] not in {'decision_required', 'interrupted', 'budget_exhausted'}:
         raise ValueError('Only interrupted generic delivery review can resume')
     watchdog = jobs.read(folder / 'watchdog.json')
     if watchdog.get('status') != 'finished' or watchdog.get('returncode') is None:
