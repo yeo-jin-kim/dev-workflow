@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # dev-workflow
 
+[M6 preflight](docs/16-pilot-preflight.md) binds registry access to the operator or one project. An inactive version 2 option checks a separately approved pair of direct deliveries against the shared journal. Isolated tests use synthetic workers. Existing grants, version 1 limits and service state remain unchanged. Real parallel execution requires separate approval.
+
 [M5 recovery](docs/15-crash-recovery.md) links managed admission, process ownership, publication and completion proof. Synthetic crash tests verify that ambiguous delivery cannot be replayed or accepted. The original charges and 1 managed slot remain reserved. No operating service or external session is enabled.
 
 [M4 integration](docs/14-dependencies-integration.md) checks delivery, code ancestry, exact human decisions and resource leases. A separately approved Work Item combines pinned revisions in an isolated checkout and repeats regression, interaction checks, project validation, CI and review. Tests cover stale refs and clean merges with broken behavior. No target merge, deployment or parallel AI execution is enabled.
@@ -662,6 +664,8 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M6 사전 검증](docs/16-pilot-preflight.md)은 레지스트리 접근을 운영자 또는 개별 프로젝트에 묶습니다. 비활성 버전 2 옵션은 별도 승인된 직접 전달 한 쌍을 공유 원장과 대조합니다. 격리 시험은 합성 Worker를 사용합니다. 기존 승인, 버전 1 한도와 서비스 상태는 유지합니다. 실제 병렬 실행은 별도 승인이 필요합니다.
 
 [M5 복구](docs/15-crash-recovery.md)는 관리 실행 접수, 프로세스 소유 관계, 게시 및 완료 증거를 연결합니다. 합성 중단 시험으로 불명확한 전달 결과의 재실행과 인수가 차단되는지 확인합니다. 기존 차감과 관리 슬롯 1개의 점유를 유지합니다. 운영 서비스와 외부 세션은 활성화하지 않습니다.
 

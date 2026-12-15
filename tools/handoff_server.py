@@ -69,10 +69,16 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
     from development_console import registered_projects
     from project_registration import owns_work_item
     projects,default_project=registered_projects(goals_profile,goals_registry)
-    has_prepared = any(not app.cfg['enabled'] for app in projects.values())
+    # A project key can never select the aggregate, even for the default project.
+    project_keys = {name: secrets.token_urlsafe(32) for name in projects} if goals_registry else {}
     if projects:
         goals=projects[default_project]
-        access_file=goals.root/('access-'+hashlib.sha256(str(goals.path).encode()).hexdigest()+'.json')
+        identity = str(goals.path)
+        if goals_registry:
+            # Never promote a saved single-profile key to operator over other projects.
+            identity = json.dumps([default_project, sorted((k, str(v.path), str(v.target))
+                                                            for k, v in projects.items())])
+        access_file=goals.root/('access-'+hashlib.sha256(identity.encode()).hexdigest()+'.json')
         if not access_file.exists():
             from review_intake import durable
             durable(access_file,{'key':secrets.token_urlsafe(32)},exclusive=True)
@@ -91,21 +97,31 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
             if self.headers.get('Host')!=urlsplit(origin).netloc or self.headers.get('Sec-Fetch-Site')=='cross-site':raise PermissionError('Invalid host or cross-site request.')
             supplied=self.headers.get('Origin')
             if (supplied and supplied!=origin) or (post and supplied!=origin):raise PermissionError('Same-origin request required.')
-            if self.path.startswith('/api/') and self.path!='/api/session' and not hmac.compare_digest(self.headers.get('X-Review-Token',''),token):raise PermissionError('Session expired; refresh the page.')
-            route=urlsplit(self.path).path
+            route = urlsplit(self.path).path
             self.review_scope = None
-            # The legacy operator aggregate is privileged on registration-aware servers.
-            if has_prepared and route.startswith('/api/') and route != '/api/session':
-                if not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):
-                    raise PermissionError('Open the private operator console first')
-            if 'X-Goal-Project' in self.headers and not route.startswith('/api/goal'):
-                if not goals or not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):
-                    raise PermissionError('Operator access required')
+            self.registry_scope = None
+            if not post and (not route.startswith('/api/') or route == '/api/session'):
+                return
+            for header in ('X-Review-Token', 'X-Goal-Key', 'X-Goal-Project'):
+                if len(self.headers.get_all(header, [])) > 1:
+                    raise PermissionError('Ambiguous access headers')
+            def matches(header, expected):
+                raw = self.headers.get(header, '')
+                return bool(expected and raw.isascii() and hmac.compare_digest(raw, expected))
+            if not matches('X-Review-Token', token):
+                raise PermissionError('Session expired; refresh the page.')
+            project = self.headers.get('X-Goal-Project')
+            goal_route = (route in {'/api/goal-project', '/api/goal-projects', '/api/goals'}
+                          or route.startswith('/api/goals/'))
+            if project_keys or project is not None or (goals and goal_route):
+                if not matches('X-Goal-Key', goal_key):
+                    if not matches('X-Goal-Key', project_keys.get(project)):
+                        raise PermissionError('Private operator or matching project access required')
+                    self.registry_scope = project
+            if project is not None and not goal_route:
                 _, self.review_scope = self.selected_project()
                 if route != '/api/items' and not route.startswith('/api/items/'):
                     raise PermissionError('Project scope only supports work item review')
-            if goals and (route in {'/api/goal-project','/api/goal-projects'} or route=='/api/goals' or route.startswith('/api/goals/')):
-                if not hmac.compare_digest(self.headers.get('X-Goal-Key',''),goal_key):raise PermissionError('Operator access required; open the private startup link / 비공개 콘솔 실행 링크로 접속하세요')
         def selected_project(self):
             key=self.headers.get('X-Goal-Project',default_project)
             if key not in projects:raise ValueError('Unknown registered project / 등록된 개발 대상을 선택하세요')
@@ -116,7 +132,8 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
                 if route=='/':self.send(200,Path(__file__).with_name('handoff_console.html').read_bytes(),'text/html; charset=utf-8');return
                 if route=='/develop':self.send(200,Path(__file__).with_name('development_console.html').read_bytes(),'text/html; charset=utf-8');return
                 if route=='/api/goal-projects':
-                    self.send(200,{'default':default_project,'projects':[{'id':key,'name':app.cfg.get('name',key),'description':app.cfg.get('description','')} for key,app in projects.items()]});return
+                    visible = projects if self.registry_scope is None else {self.registry_scope: projects[self.registry_scope]}
+                    self.send(200,{'default':self.registry_scope or default_project,'projects':[{'id':key,'name':app.cfg.get('name',key),'description':app.cfg.get('description','')} for key,app in visible.items()]});return
                 if route=='/api/goal-project':
                     if not projects:self.send(200,{'enabled':False,'name':'','max_seconds':0,'max_cycles':0});return
                     key,app=self.selected_project()
@@ -213,7 +230,9 @@ def make_server(folder,port=0,queue=None,goals_profile=None,goals_registry=None)
             except PermissionError as e:self.send(403,{'error':str(e)})
             except (ValueError,OSError,KeyError,TypeError,subprocess.SubprocessError) as e:self.send(409,{'error':str(e)})
         def log_message(self,*args):pass
-    server=ThreadingHTTPServer(('127.0.0.1',port),Handler);server.goal_access_key=goal_key;return server
+    server=ThreadingHTTPServer(('127.0.0.1',port),Handler);server.goal_access_key=goal_key
+    server.project_access_keys = dict(project_keys)
+    return server
 
 
 def main():

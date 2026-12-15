@@ -107,6 +107,10 @@ def context(path):
 def check_context(path,expected):
     if context(path)!=expected:raise ValueError('Project/code/dependency version changed; draft a new contract / 기준 버전이 바뀌었습니다. 계약을 다시 작성하세요')
 
+class ForeignGoal(ValueError):
+    """Verified state belongs to a different registered profile."""
+
+
 class Console:
     def __init__(self,path):self.path,self.cfg,self.target=profile(path);self.root=jobs.private(jobs.ROOT/'.local/development-console');self.root.mkdir(parents=True,exist_ok=True,mode=0o700)
     def folder(self,key):
@@ -115,15 +119,23 @@ class Console:
     def load(self,key):
         from bounded_clock import watermark_lock
         with watermark_lock(self.folder(key)/'journal.lock'):return self._load(key)
+    def _owned_state(self,key):
+        s = read(self.folder(key)/'state.json')
+        if s['state_hash'] != jobs.sha({k:v for k,v in s.items() if k!='state_hash'}):
+            raise ValueError('Goal state integrity failed')
+        client = text(s['request']['client_id'],80)
+        if s['id'] != key or jobs.sha({'profile':s['profile_path'],'client':client})[:32] != key:
+            raise ValueError('Goal identity changed')
+        if s['profile_path'] != str(self.path) or s.get('project_target',str(self.target)) != str(self.target):
+            raise ForeignGoal('Goal belongs to a different registered project')
+        return s
     def _load(self,key):
-        folder=self.folder(key);s=read(folder/'state.json');events=[];previous=None
+        folder=self.folder(key);s=self._owned_state(key);events=[];previous=None
         for index in range(1,s['event_count']+1):
             event=read(folder/'history'/(str(index).zfill(6)+'.json'))
             if event['sequence']!=index or event['previous']!=previous or jobs.sha({k:v for k,v in event.items() if k!='hash'})!=event['hash']:raise ValueError('History integrity failed')
             previous=event['hash'];events.append(event)
         if previous!=s['event_head'] or len(list((folder/'history').glob('*.json')))!=s['event_count']:raise ValueError('History truncated or appended outside journal')
-        if s['state_hash']!=jobs.sha({k:v for k,v in s.items() if k!='state_hash'}):raise ValueError('Goal state integrity failed')
-        if s['profile_path']!=str(self.path) or s.get('project_target',str(self.target))!=str(self.target):raise ValueError('Goal belongs to a different registered project')
         return folder,s,events
     def record(self,folder,s,kind,data):
         from bounded_clock import watermark_lock
@@ -318,18 +330,29 @@ class Console:
             except (ValueError,OSError,KeyError,subprocess.SubprocessError) as error:value['execution']={'status':'evidence_unavailable','canRetest':False,'reason':str(error)}
             if s['phase']=='ready_for_review' and not value['execution'].get('canRetest'):value.update(phase='decision_required',reason='Preserved delivery is no longer current; inspect its recorded version / 이전 결과가 현재 코드와 달라 과거 기록으로 확인해야 합니다')
         return value
-    def listing(self):
+    def listing(self, *, admission=False):
         result=[]
         for f in self.root.iterdir():
             if not f.is_dir() or not re.fullmatch('[a-f0-9]{32}',f.name):continue
             try:
                 _,s,_=self.load(f.name);entry={k:s.get(k) for k in ['id','goal','phase','updated_at','revision']};entry['phase']=self.view(f.name)['phase'] if s['phase'] in ACTIVE else s['phase'];entry['blocks_new_work']=s['phase'] in ACTIVE;result.append(entry)
-            except (ValueError,OSError,KeyError) as error:
-                if str(error)=='Goal belongs to a different registered project':continue
+            except ForeignGoal:
+                continue
+            except (ValueError,OSError,KeyError,TypeError,AttributeError):
+                # Only a verified owner may see a damaged history's ID and time.
+                # Unknown ownership blocks admission without exposing metadata.
+                try:
+                    self._owned_state(f.name)
+                except ForeignGoal:
+                    continue
+                except (ValueError,OSError,KeyError,TypeError,AttributeError):
+                    if admission:
+                        raise ValueError('Unverified goal ownership requires reconciliation') from None
+                    continue
                 result.append({'id':f.name,'goal':'History needs verification / 이력 확인 필요','phase':'history_invalid','updated_at':f.stat().st_mtime,'revision':None})
         return sorted(result,key=lambda v:v['updated_at'],reverse=True)
     def available(self,key=None):
-        if any(row['id']!=key and (row.get('blocks_new_work') or row['phase'] in (ACTIVE|{'history_invalid'})) for row in self.listing()):raise ValueError('Another goal is active; wait for it to stop / 다른 목표의 실행이 끝난 뒤 진행하세요')
+        if any(row['id']!=key and (row.get('blocks_new_work') or row['phase'] in (ACTIVE|{'history_invalid'})) for row in self.listing(admission=True)):raise ValueError('Another goal is active; wait for it to stop / 다른 목표의 실행이 끝난 뒤 진행하세요')
     def queue(self,key,operation,data,initial=False):
         if initial:
             if shared.managed():raise ValueError('Managed planning requires the original create request')

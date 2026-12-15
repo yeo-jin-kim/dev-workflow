@@ -1,4 +1,4 @@
-"""Optional single-task admission at existing launch boundaries. No grant issuer."""
+"""Optional managed admission at existing launch boundaries. No grant issuer."""
 from contextlib import contextmanager, nullcontext, ExitStack
 from contextvars import ContextVar
 from functools import wraps
@@ -69,7 +69,7 @@ class _Ticket:
         ticket, pin = _paths()
         data = _file(ticket)
         self.seal = _digest(data)
-        if _file(pin) != self.seal or data['version'] != 1:
+        if _file(pin) != self.seal or type(data['version']) is not int or data['version'] not in (1, 2):
             raise ValueError('Dispatch pin differs')
         self.root = Root(**data['root'])
         self.binding = Binding(**dict(data['binding'], incidents=tuple(data['binding']['incidents'])))
@@ -92,7 +92,13 @@ class _Ticket:
             raise ValueError('Review-only recovery cannot reserve repairs')
         if self.terms.cycles == 0 and self.entry not in ('console', 'recovery', 'quality-audit'):
             raise ValueError('Zero cycles require read-only dispatch')
-        if (type(data['version']) is not int or self.terms.slots != 1 or self.entry in _INTERNAL or not self.authority
+        self.pilot = data['version'] == 2
+        request = [self.entry, self.steps]
+        if self.pilot:
+            from pilot_dispatch import PilotRoot
+            self.root = PilotRoot(self.root, ROOT, data)
+            request.append(self.root.digest)
+        if (self.terms.slots != (2 if self.pilot else 1) or self.entry in _INTERNAL or not self.authority
                 or not isinstance(self.steps, dict) or self.entry not in self.steps
                 or self.target.resolve(strict=True) != self.target
                 or ROOT.is_relative_to(self.target) or self.target.is_relative_to(ROOT)
@@ -100,7 +106,7 @@ class _Ticket:
                 or self.terms.branch != _digest([str(self.target), self.execution_branch])
                 or self.binding.policy != _digest(self.authority)
                 or self.binding.scope != _digest([str(self.target), self.branch])
-                or self.binding.request != _digest([self.entry, self.steps])
+                or self.binding.request != _digest(request)
                 or self.binding.limits != _digest(self.terms.record(self.binding))):
             raise ValueError('Single-task dispatch inputs differ')
         self.binding.record(self.incident)
@@ -118,11 +124,16 @@ class _Ticket:
             if path.resolve(strict=True) != path or hashlib.sha256(path.read_bytes()).hexdigest() != expected:
                 raise ValueError('Pinned authority changed')
 
-    def observe(self):
-        import work_cancellation as cancel
+    def verify_pin(self):
         ticket, pin = _paths()
         if self.pid != os.getpid() or _file(pin) != self.seal or _digest(_file(ticket)) != self.seal:
             raise ValueError('Dispatch configuration changed')
+        if self.pilot:
+            self.root.verify_approval()
+
+    def observe(self):
+        import work_cancellation as cancel
+        self.verify_pin()
         cancel.check()
         if self.local_guard:
             self.local_guard()
@@ -383,12 +394,14 @@ def check(*, target=None, cycles=None, pristine=False, resource=None, branch=Non
     return ticket.check()
 
 
-def intake(key, request, target, cycles):
+def intake(key, request, target, cycles, *, route=None, authority=None):
     """Validate a W3 submission without granting the submitter dispatch rights."""
     if not managed():
         return None
     ticket = _CURRENT.get() or _Ticket()
     ticket.match_work(key, request, target, cycles)
+    if ticket.pilot:
+        ticket.root.verify_route(route, authority, ticket)
     if _CURRENT.get():
         ticket.check()
     else:
@@ -423,6 +436,18 @@ def expected(role, subject):
 def timeout(limit):
     remaining = check()
     return min(limit, remaining) if remaining is not None else limit
+
+
+def pilot_revoked():
+    """Watchdog only. Loss of a local pin stops that job, loss of the pair stops both."""
+    ticket = _CURRENT.get()
+    if ticket is None or not ticket.pilot:
+        return False
+    try:
+        ticket.verify_pin()
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, OverflowError):
+        return True
+    return False
 
 
 def command_timeout():

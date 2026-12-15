@@ -149,7 +149,7 @@ def submit(policy, request, *, deadline=None):
         if not isinstance(allowed,list) or not allowed or any(not isinstance(v,str) or not re.fullmatch('[A-Za-z0-9_-]{1,100}',v) for v in allowed):raise ValueError('Explicit incident allowlist required')
         if request['incidentId'] not in allowed:raise ValueError('Incident is not approved by this fixed grant')
     key = sha({'policy':str(path),'incident':request['incidentId']});folder = location(key)
-    dispatch_pin=shared.intake(key,request,target,route['max_cycles'])
+    dispatch_pin=shared.intake(key,request,target,route['max_cycles'],route=route,authority=authority)
     folder.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     allocation=allocation_path(key);allocation.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     with lock(allocation.parent/'intake.lock'):

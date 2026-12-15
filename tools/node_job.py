@@ -48,6 +48,8 @@ def supervise(argv,cwd,job,parent,duration=None,*,deadline=None,wall_deadline=No
     state={'scope_hash':scope_hash,'status':'running','pid':process.pid,'pgid':process.pid,'watchdog':os.getpid()};save(job,state)
     reason='completed'
     while process.poll() is None:
+        if shared.pilot_revoked():
+            stop = True
         if stop or os.getppid()!=parent or time.monotonic()>=deadline or (wall_deadline is not None and time.time()>=wall_deadline):
             reason='service_disappeared' if os.getppid()!=parent else 'deadline_or_interrupt'
             try:os.killpg(process.pid,signal.SIGTERM)

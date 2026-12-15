@@ -213,18 +213,28 @@ def finish(folder, state):
         events = [e for e in journal.events if e['data'].get('receipt') == token]
         last, _ = _publications(events, token)
         proof = _proof(folder, state, events, last, token, ticket.work_opening)
-        tip = journal.tip
-    job = _file(folder / 'watchdog.json')
-    if (proof['owner'] != os.getpid() or sha(job) != proof['watchdog']
-            or group_members(job['watchdog']) or group_members(job['pgid'])):
-        raise ValueError('Unverified process termination')
-    with ticket.root._locked() as journal:
-        if (journal.tip != tip or _file(folder / 'state.json') != state
-                or _proof(folder, state, events, last, token, ticket.work_opening) != proof):
-            raise ValueError('Completion proof changed')
-        ticket.remaining()
-        deadline(state)
-        journal.append('work_receipt', proof)
+        tip, count = journal.tip, len(journal.events)
+    # A peer can append during the out-of-lock process check. Only repeat
+    # observation, never the job, publication or receipt write.
+    while True:
+        job = _file(folder / 'watchdog.json')
+        if (proof['owner'] != os.getpid() or sha(job) != proof['watchdog']
+                or group_members(job['watchdog']) or group_members(job['pgid'])):
+            raise ValueError('Unverified process termination')
+        with ticket.root._locked() as journal:
+            if (_file(folder / 'state.json') != state
+                    or _proof(folder, state, events, last, token, ticket.work_opening) != proof):
+                raise ValueError('Completion proof changed')
+            ticket.remaining()
+            deadline(state)
+            if journal.tip != tip:
+                if not ticket.pilot:
+                    raise ValueError('Completion proof changed')
+                ticket.root.check_peer_append(journal, token, count, tip)
+                tip, count = journal.tip, len(journal.events)
+                continue
+            journal.append('work_receipt', proof)
+            return
 
 
 def inspect(folder, state):
