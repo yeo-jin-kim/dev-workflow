@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+[M4 integration](14-dependencies-integration.md) checks delivery, code ancestry, exact human decisions and resource leases. A separately approved Work Item combines pinned revisions in an isolated checkout and repeats regression, interaction checks, project validation, CI and review. Tests cover stale refs and clean merges with broken behavior. No target merge, deployment or parallel AI execution is enabled.
+
 [M3.4 synthetic overlap](13-shared-journal.md) exercises 2 supervised workers in temporary Git checkouts. Tests cover contention, sibling failure, stop and loss of termination evidence. Only verified fixture processes can return slots. All charges remain spent. Managed dispatch stays at 1 slot. No AI workers or operating services are enabled.
 
 [M3.3 admission recovery](13-shared-journal.md) keeps an approved console request out of the running phase until it obtains capacity. Isolated tests cover slot loss, interrupted admission and stop recovery. Missing or conflicting proof blocks automatic recovery. No retry, refund or slot release is enabled.
@@ -1217,6 +1219,8 @@ Validation: 361 tests passed in three fixed groups before final proof hardening.
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+[M4 통합](14-dependencies-integration.md)은 전달, 코드의 조상 관계, 정확한 버전의 사용자 결정과 자원 점유를 확인합니다. 별도 승인된 Work Item에서 고정된 버전을 격리 작업 사본에 결합한 뒤 회귀, 상호작용 검사, 프로젝트 검증, CI와 검토를 다시 진행합니다. 오래된 참조와 병합이 깨끗해도 동작이 깨지는 사례를 시험합니다. 대상 병합, 배포 또는 AI 병렬 실행을 활성화하지 않습니다.
 
 [M3.4 합성 병렬 시험](13-shared-journal.md)은 임시 Git 작업 사본에서 감시 대상 Worker 2개를 겹쳐 실행합니다. 경합, 동료 작업 실패, 중지와 종료 증거 유실을 시험합니다. 종료가 검증된 시험 프로세스만 슬롯을 반환하고 모든 차감액은 유지합니다. 관리 실행은 1슬롯을 유지하며 AI Worker나 운영 서비스를 활성화하지 않습니다.
 

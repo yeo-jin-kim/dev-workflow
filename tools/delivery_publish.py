@@ -16,6 +16,14 @@ def repository_identity(url):
     return value.removeprefix('https://github.com/') if value.startswith('https://github.com/') else value
 
 
+def push_destination(root, cfg):
+    urls = git(root, 'remote', 'get-url', '--push', '--all', cfg['remote']).splitlines()
+    if (len(urls) != 1 or urls[0].startswith('-')
+            or repository_identity(urls[0]) != cfg['repository']):
+        raise Halt('publication_blocked', 'Expected one approved push destination')
+    return urls[0]
+
+
 def render_report(report, path):
     """Bilingual prose; quote machine evidence verbatim in both language blocks."""
     review = '; '.join('%s=%s' % (r.get('id'), r.get('passed'))
@@ -133,6 +141,7 @@ class Publisher:
             raise Halt('publication_blocked', 'Target must be the configured dedicated branch, distinct from base.')
         if repository_identity(git(self.root, 'remote', 'get-url', cfg['remote'])) != cfg['repository']:
             raise Halt('publication_blocked', 'Remote identity differs from configured repository.')
+        push_destination(self.root, cfg)
         if not cfg.get('required_gates'):
             raise Halt('decision_required', 'Explicit required push gates are required by this delivery profile.')
         for gate in cfg['required_gates']:
@@ -158,26 +167,21 @@ class Publisher:
             self.persist()
 
     def scope(self):
-        changed = git(self.root, 'diff', '--name-only', self.state['baseline_head']).splitlines()
-        changed += git(self.root, 'ls-files', '--others', '--exclude-standard').splitlines()
-        allowed = set(self.contract['allowed_paths'])
-        staged = set(git(self.root, 'diff', '--cached', '--name-only').splitlines())
-        if staged - set(changed):
-            raise Halt('publication_blocked', 'Index contains changes not represented by reviewed working files.')
-        extra = (set(changed) | staged) - allowed
-        if extra:
-            raise Halt('decision_required', 'Changes outside authorized paths: ' + ', '.join(sorted(extra)))
-        for name in set(changed):
-            path = self.root / name
-            if path.is_symlink() or '.local' in Path(name).parts:
-                raise Halt('publication_blocked', 'Publication excludes symlinks/private evidence: ' + name)
-        return sorted(set(changed))
+        from dependency_rules import OutsideScope, publication_paths
+        try:
+            return publication_paths(self.root, self.state['baseline_head'], self.contract['allowed_paths'])
+        except OutsideScope as error:
+            raise Halt('decision_required', str(error)) from error
+        except ValueError as error:
+            raise Halt('publication_blocked', str(error)) from error
 
     def refresh_base(self):
         """Merge new target only in isolated candidate; force fresh checks/review."""
         base = self.remote_head(self.config['base'])
         if base == self.state['base_sha']:
             return False
+        if 'integration' in self.state:
+            raise Halt('decision_required', 'Pinned integration base changed')
         if not base:
             raise Halt('decision_required', 'Remote base disappeared.')
         if git(self.root, 'status', '--porcelain'):
@@ -195,6 +199,8 @@ class Publisher:
     def publish(self, incomplete=False):
         shared.check(target=self.root)
         cfg, state = self.config, self.state
+        if 'integration' in state:
+            self.integration_guard()
         if git(self.root, 'branch', '--show-current') != cfg['head'] or repository_identity(git(self.root, 'remote', 'get-url', cfg['remote'])) != cfg['repository']:
             raise Halt('publication_blocked', 'Branch/remote identity changed since preflight.')
         if not incomplete:
@@ -221,7 +227,7 @@ class Publisher:
             if git(self.root, 'status', '--porcelain'):
                 if not paths:
                     raise Halt('publication_blocked', 'No authorized task paths to commit.')
-                self.capture(['git', 'add', '--all', '--', *paths], 'stage-reviewed-paths')
+                self.capture(['git', '--literal-pathspecs', 'add', '--all', '--', *paths], 'stage-reviewed-paths')
                 self.capture(['git', 'commit', '-m', self.contract['id'] + '\n\n' + marker], 'commit-reviewed')
                 head = git(self.root, 'rev-parse', 'HEAD')
         elif marker not in git(self.root, 'log', '-1', '--format=%B') or git(self.root, 'rev-parse', 'HEAD^') != parent:
@@ -240,8 +246,12 @@ class Publisher:
         if actual not in (state.get('remote_head'), head):
             raise Halt('decision_required', 'Published branch moved externally; expected revision no longer matches.')
         if actual != head:
+            if 'integration' in state:
+                self.integration_guard()
+                self.scope()
+            destination = push_destination(self.root, cfg)
             self.capture(['git', '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential',
-                          'push', cfg['remote'], 'HEAD:refs/heads/' + cfg['head']], 'push-reviewed')
+                          'push', destination, (head if 'integration' in state else 'HEAD') + ':refs/heads/' + cfg['head']], 'push-reviewed')
         if self.remote_head(cfg['head']) != head:
             raise Halt('publication_blocked', 'Remote branch does not equal reviewed commit.')
         state.update(published_sha=head, remote_head=head)
@@ -305,6 +315,8 @@ class Publisher:
                     'message': message, 'head': head, 'base': base,
                     'contents': manifest(self.root)['digest'], 'ci': ci,
                     'review': state.get('last_review')}
+        if 'integration' in state:
+            identity['integration'] = state['integration']
         if state.get('mobile_proof') and status == 'ready_for_merge_approval':
             identity['mobile_proof'] = state['mobile_proof']
         report_id = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()

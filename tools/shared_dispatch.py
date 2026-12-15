@@ -1,5 +1,5 @@
 """Optional single-task admission at existing launch boundaries. No grant issuer."""
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, ExitStack
 from contextvars import ContextVar
 from functools import wraps
 import hashlib
@@ -268,13 +268,17 @@ def verify_unstarted(seal):
                 raise ValueError('Conflicting console stage evidence')
 
 
-def route(role, identity, *, guard=None):
+def route(role, identity, *, guard=None, claims=None):
     """One outer reservation, one durable claim per approved nested role."""
     def decorate(function):
         @wraps(function)
         def call(*args, **kwargs):
             if not managed():
                 return function(*args, **kwargs)
+            with ExitStack() as stack:
+                return admitted(stack, *args, **kwargs)
+
+        def admitted(stack, *args, **kwargs):
             from shared_reservation import reserve
             parent = _CURRENT.get()
             ticket = parent or _Ticket()
@@ -299,6 +303,19 @@ def route(role, identity, *, guard=None):
             if owner:
                 ticket.inputs()
                 ticket.pristine()
+            if claims is not None:
+                from dependency_rules import local_leases, resources
+                names = resources(claims(*args, **kwargs))
+                if not set(names).issubset(ticket.terms.resources):
+                    raise ValueError('Missing managed resource')
+                if owner:
+                    # Hold through the outer call. The nested queue only verifies
+                    # the same claims and never locks the same files twice.
+                    stack.enter_context(local_leases(ROOT, names))
+                    ticket.leased = names
+                elif names != getattr(ticket, 'leased', []):
+                    raise ValueError('Queue resource leases changed')
+            if owner:
                 # Order stop acceptance and charging on the same scope. Acquire
                 # this boundary before the journal, never while holding it.
                 pending = _PREVIEW.get()

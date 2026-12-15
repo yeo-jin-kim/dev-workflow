@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import sys
 import time
 
@@ -49,11 +50,18 @@ def configuration(path, route):
         if type(selected.get(key)) is not int or not 1 <= selected[key] <= cap:raise ValueError('Bounded route limits required')
     if 'require_review_guide' in selected and type(selected['require_review_guide']) is not bool:raise ValueError('Boolean review guide policy required')
     files = [path];engine = selected['engine']
+    if 'integration' in selected and engine != 'delivery':
+        raise ValueError('Integration requires a separate delivery Work Item')
     if engine in {'delivery', 'quality_delivery'}:
         project_path = control_file(selected['project'], 'projects');project = read(project_path)
         if project.get('console_scope')!=selected.get('console_scope'):
             raise ValueError('Project and route must bind the same console scope')
         contract_path = control_file(project['contract'], 'contracts');contract = read(contract_path)
+        if 'integration' in selected or 'integration_sha256' in project:
+            import integration_item
+            if 'integration' not in selected:
+                raise ValueError('Integration project requires its approved route')
+            integration_item.validate(selected, project, contract)
         from contract_limits import validate_contract_limits
         validate_contract_limits(contract, selected['total_seconds'], selected['max_cycles'])
         if project.get('schema_version') != 2 or project.get('parent_budget') or project['delivery']['mode'] != 'branch_report':
@@ -255,6 +263,19 @@ def status(key):
         if result['canRetest']:
             result.update(report=recovered['report'],source_sha=recovered['source_sha'],
                           candidate_digest=recovered['candidate_digest'],controllerRevalidationRequired=False)
+    if 'integration' in route:
+        from integration_item import lineage, check_decisions
+        expected = lineage(route['integration'], result.get('source_sha'))
+        if result['canRetest']:
+            report = read(private(result['report']))
+            if (state.get('integration') != expected or report['identity'].get('integration') != expected
+                    or report['source_sha'] != result['source_sha'] or str(private(result['report'])) not in state['proof']):
+                raise ValueError('Combined delivery lineage changed')
+            try:
+                check_decisions(route['integration'])
+            except (ValueError, OSError, KeyError, TypeError, subprocess.SubprocessError):
+                result.update(canRetest=False, reason='Integration source or decision stale / 통합 원본 또는 결정 재확인 필요')
+        result['integration'] = lineage(route['integration'], state.get('integration', {}).get('combined'))
     return result
 
 
@@ -271,7 +292,10 @@ def revalidate(key,reference):
     if not isinstance(reference,str) or not 1<=len(reference.strip())<=8000:raise ValueError('Actual operator verification reference required')
     folder=location(key)
     with lock(folder/'note.lock'):
-        folder,state,_,_,target=load(key,allow_controller_change=True)
+        folder,state,_,route,target=load(key,allow_controller_change=True)
+        if 'integration' in route:
+            import integration_item
+            integration_item.check_decisions(route['integration'])
         if state['status']!='awaiting_human_retest' or not state.get('report'):raise ValueError('Only completed code-delivery proof can be revalidated; no execution recovery')
         current=manifest(ROOT)['digest'];observed=status(key)  # Rechecks every pinned artifact, content and commit.
         import delivery_handoff as h
@@ -311,6 +335,9 @@ def retest(key,decision,reason,expected_binding=None):
         guide_digest=None
         if decision=='pass':
             _,_,_,route,_=load(key,allow_controller_change=True)
+            if 'integration' in route:
+                import integration_item
+                integration_item.verify_current(state,route['integration'],read(control_file(route['project'],'projects')))
             if route.get('require_review_guide'):
                 import human_review
                 guide=human_review.resolve(key,read(private(state['report'])))
