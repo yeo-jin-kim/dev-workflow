@@ -40,9 +40,10 @@ No further approval is needed for an eligible stage. Apply these steps in order.
 
 Separate owner approval remains mandatory for changes to approval rules or
 execution limits, live pilots, external service activation, LaunchAgent
-installation or execution, deployment and destructive operations. W5 parallel
-execution also requires owner acceptance of M2 first. If a stage mixes eligible
-and reserved work, separate it or hold it for approval.
+installation or execution, deployment and destructive operations. Introducing W5
+parallel execution requires separate owner approval after the owner accepts M2
+as complete. If a stage mixes eligible and reserved work, separate it or hold it
+for approval.
 
 Workers and runtime jobs gain no merge rights. Target repositories still require
 owner authorization for the concrete revision. Preserve human acceptance gates,
@@ -112,8 +113,8 @@ commit/push는 승인·병합·배포를 뜻하지 않는다. 강제 push, 비�
    후속 병합을 중단한다.
 
 승인 규칙 또는 실행 한도 변경, 실제 파일럿, 외부 서비스 활성화, LaunchAgent 설치 또는
-실행, 배포와 파괴적 작업은 별도 사용자 승인이 필요하다. W5 병렬 실행은 사용자 승인을
-별도로 받아야 하며 그 전에 사용자가 M2 완료를 수락해야 한다. 한 단계에 자동 병합 대상과
+실행, 배포와 파괴적 작업은 별도 사용자 승인이 필요하다. W5 병렬 실행 도입은 사용자가 M2 완료를
+수락한 뒤 별도 사용자 승인을 받아야 한다. 한 단계에 자동 병합 대상과
 별도 승인 대상이 섞이면 분리하거나 승인까지 보류한다.
 
 작업자와 실행 중인 작업에는 병합 권한이 생기지 않는다. 대상 저장소는 구체적인 버전에 대한
