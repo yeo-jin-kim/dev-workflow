@@ -278,15 +278,18 @@ class Publisher:
         actual = self.remote_head(cfg['head'])
         if actual not in (state.get('remote_head'), head):
             raise Halt('decision_required', 'Published branch moved externally; expected revision no longer matches.')
+        from shared_recovery import publication, confirm
+        intent = publication(self, head, actual, incomplete)
         if actual != head:
             if 'integration' in state:
                 self.integration_guard()
                 self.scope()
             destination = push_destination(self.root, cfg)
             self.capture(['git', '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential',
-                          'push', destination, (head if 'integration' in state else 'HEAD') + ':refs/heads/' + cfg['head']], 'push-reviewed')
+                          'push', destination, (head if intent or 'integration' in state else 'HEAD') + ':refs/heads/' + cfg['head']], 'push-reviewed')
         if self.remote_head(cfg['head']) != head:
             raise Halt('publication_blocked', 'Remote branch does not equal reviewed commit.')
+        confirm(intent)
         state.update(published_sha=head, remote_head=head)
         self.persist()
         return head

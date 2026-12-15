@@ -226,7 +226,9 @@ def reserve(root, binding, incident, terms, observe, *, final_guard=None, probe=
         if probe is not None:
             receipt['probe'] = probe
         if final_guard is not None:
-            final_guard()  # Nonblocking original stop and deadline checks only.
+            final_guard()  # No waits for other locks or external processes.
+            # A durable admission marker may consume the last remaining time.
+            bounded_clock.remaining(clock['wall'], clock['monotonic'], wall, mono)
         journal.append('reservation', receipt)
         return sha(receipt)
 

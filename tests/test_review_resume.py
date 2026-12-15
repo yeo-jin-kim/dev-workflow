@@ -75,6 +75,18 @@ class ReviewResumeTests(unittest.TestCase):
         note = j.retest(self.value['work_item'],'hold','Synthetic UI test, not owner acceptance')
         self.assertEqual(note['source_sha'],self.value['candidate_sha']); self.assertFalse(note['merge_authorized'])
 
+    def test_foreign_success_cannot_replace_another_interrupted_job(self):
+        recovery = self.allocate()
+        self.assertEqual(self.process(recovery['id'])['status'], 'awaiting_human_retest')
+        other = j.submit(str(self.f.policy), dict(self.f.request, incidentId='other'))
+        folder = j.location(other['id'])
+        j.save(folder/'state.json', dict(other, status='decision_required'))
+        j.save(folder/'review-resume.json', {'id': recovery['id']})
+        with self.assertRaisesRegex(ValueError, 'Foreign recovery pointer'):
+            j.retest(other['id'], 'pass', 'Foreign result')
+        self.assertFalse((folder/'retest.json').exists())
+        self.assertTrue(j.status(self.value['work_item'])['canRetest'])
+
     def test_new_authorization_required_and_cannot_expand_repairs(self):
         for updates in [{'enabled':False},{'repair_cycles':1},{'authorization_reference':''},{'seconds':0}]:
             with self.subTest(updates=updates):

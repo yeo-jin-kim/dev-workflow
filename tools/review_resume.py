@@ -45,10 +45,17 @@ def verification_environment(watchdog):
     return result
 
 
-def parent_inputs(key):
-    folder, state, _, route, target = jobs.load(key, allow_controller_change=True)
+def require_parent(state, route):
+    # A separate review-only outcome cannot seal an interrupted managed dispatch.
+    if 'recovery_version' in state:
+        raise ValueError('Managed delivery requires original completion evidence')
     if 'integration' in route or state['engine'] != 'delivery' or state['status'] not in {'decision_required', 'interrupted', 'budget_exhausted'}:
         raise ValueError('Only interrupted generic delivery review can resume')
+
+
+def parent_inputs(key):
+    folder, state, _, route, target = jobs.load(key, allow_controller_change=True)
+    require_parent(state, route)
     watchdog = jobs.read(folder / 'watchdog.json')
     if watchdog.get('status') != 'finished' or watchdog.get('returncode') is None:
         raise ValueError('Original worker termination unverified')

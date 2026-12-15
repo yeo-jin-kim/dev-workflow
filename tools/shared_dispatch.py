@@ -175,8 +175,12 @@ class _Ticket:
             if any(e['kind'] == 'stage' and e['data']['receipt'] == self.token
                    and e['data']['role'] == role for e in journal.events):
                 raise ValueError('Shared stage already claimed')
-            journal.append('stage', dict(receipt=self.token, role=role, pid=self.pid,
-                                         subject=_digest(subject), parent=os.getppid()))
+            claim = dict(receipt=self.token, role=role, pid=self.pid,
+                         subject=_digest(subject), parent=os.getppid())
+            if role == 'work':
+                self.work_opening = secrets.token_hex(32)
+                claim['commitment'] = _digest(self.work_opening)
+            journal.append('stage', claim)
 
     def receive(self, role):
         # Parent records the actual Popen PID after spawn. The child must wait
@@ -194,6 +198,11 @@ class _Ticket:
                             or record['argv'] != _digest(sys.argv)
                             or (role != 'console-process' and record['parent'] != os.getppid())):
                         raise ValueError('Child identity mismatch')
+                    if role in ('watchdog', 'worker'):
+                        intent, = (e['data'] for e in journal.events if e['kind'] == 'spawn_intent'
+                                   and e['data']['key'] == transfer)
+                        if dict(intent, pid=self.pid) != record:
+                            raise ValueError('Process transfer lacks matching intent')
                     self.token = record['receipt']
                     self.command = record['command']
                     return
@@ -268,7 +277,7 @@ def verify_unstarted(seal):
                 raise ValueError('Conflicting console stage evidence')
 
 
-def route(role, identity, *, guard=None, claims=None):
+def route(role, identity, *, guard=None, claims=None, before_charge=None):
     """One outer reservation, one durable claim per approved nested role."""
     def decorate(function):
         @wraps(function)
@@ -325,6 +334,14 @@ def route(role, identity, *, guard=None, claims=None):
                     _, bound, final_guard = pending
                     boundary = cancel.boundary(bound)
                     ticket.local_guard = final_guard
+                if before_charge is not None:
+                    original = final_guard
+
+                    def final_guard():
+                        if original:
+                            original()
+                        before_charge(ticket.seal, *args, **kwargs)
+                        ticket.observe()
                 with boundary:
                     ticket.token = reserve(ticket.root, ticket.binding, ticket.incident,
                                            ticket.terms, ticket.observe, final_guard=final_guard)
@@ -449,13 +466,16 @@ def spawn(argv, *, final_guard=None, **kwargs):
         # parent for the acknowledgement. Never wait for a child under it.
         with ticket.root._locked() as journal:
             ticket.remaining()
+            intent = dict(key=key, role=role, seal=ticket.seal, command=command,
+                          argv=_digest(argv[1:]), receipt=ticket.token, parent=os.getpid())
+            if role in ('watchdog', 'worker'):
+                journal.append('spawn_intent', intent)
+                ticket.remaining()
             if final_guard:
                 final_guard()
             ticket.spawn_attempted = True
             process = subprocess.Popen(argv, env=env, **kwargs)
-            journal.append('transfer', dict(key=key, role=role, seal=ticket.seal, command=command,
-                                            argv=_digest(argv[1:]), receipt=ticket.token,
-                                            parent=os.getpid(), pid=process.pid))
+            journal.append('transfer', dict(intent, pid=process.pid))
     except BaseException:
         if process is not None:
             if process.poll() is None:

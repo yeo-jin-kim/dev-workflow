@@ -123,6 +123,17 @@ class Root:
         finally:
             os.close(fd)
 
+    @contextmanager
+    def observation(self):
+        """Optimistic read only. UI polling must never contend with admission."""
+        path = self._verify()
+        journal = _Journal(self)
+        yield tuple(journal.events)
+        self._verify()
+        count = len(journal.events)
+        if len(list(path.iterdir())) != count + 2 or _read(path / 'head.json') != self._head(count, journal.tip):
+            raise ValueError('Journal changed during observation')
+
     def bind(self, binding, incident):
         """Return the stable key. An identical authorized retry creates no new event."""
         with self._locked() as journal:
@@ -151,7 +162,8 @@ class _Journal:
             event = _read(path / f'{number}.json')
             if event['previous'] != self.tip or event['kind'] not in (
                     'binding', 'reservation', 'clock', 'stage', 'transfer', 'not_started',
-                    'probe_running', 'probe_release'):
+                    'probe_running', 'probe_release', 'publication_intent',
+                    'publication_confirmed', 'work_receipt', 'spawn_intent'):
                 raise ValueError('Invalid journal chain or unsupported event')
             self.events.append(event)
             self.tip = sha(event)
