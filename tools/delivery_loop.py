@@ -62,6 +62,14 @@ class Delivery:
     def __init__(self, project_path, state_dir, seconds=3600, cycles=3, codex='codex'):
         self.project_path, self.dir = project_path.resolve(), state_dir.resolve()
         self.project = json.loads(self.project_path.read_text())
+        if 'integration_sha256' in self.project:
+            import workflow_jobs as jobs
+            folder, state, _, route, _ = jobs.load(self.dir.parent.name)
+            if (self.dir != folder / 'delivery' or state['status'] != 'running'
+                    or 'integration' not in route or self.dir.exists()
+                    or jobs.control_file(route['project'], 'projects') != self.project_path):
+                raise ValueError('Only the fresh approved integration Work Item may prepare this project')
+            jobs.remaining(state)
         if 'console_scope' in self.project:
             # A generated project cannot become a fresh standalone W1 run.
             import work_cancellation as cancel
@@ -372,7 +380,11 @@ class Delivery:
         before = manifest(self.root)
         results = []
         for i, argv in enumerate(self.contract['checks']):
-            code = self.recorder.command(expanded(argv, self.root, self.recorder.folder), 'check-%d' % i, cap=300, reserve=120)
+            command = expanded(argv, self.root, self.recorder.folder)
+            if 'integration' in self.state:
+                from integration_item import isolated_check
+                command = isolated_check(command, self.recorder.folder, i)
+            code = self.recorder.command(command, 'check-%d' % i, cap=300, reserve=120)
             results.append({'argv': argv, 'exit_code': code, 'evidence': str(self.recorder.folder / ('check-%d-execution.json' % i))})
         if before != manifest(self.root):
             raise Halt('changes_requested', 'Target changed during verification; observations are stale.')
@@ -605,6 +617,8 @@ class Delivery:
                 self.persist()
 
     def run(self):
+        if 'integration_sha256' in self.project:
+            raise ValueError('No implementation or repair worker for integration')
         shared.check(target=self.root,cycles=self.cycles)
         if self.state['status'] in {'decision_required', 'budget_exhausted', 'incomplete_published'}:
             raise ValueError('Stopped run requires recorded explicit resolution/new linked authorization; restart is not approval.')

@@ -1,5 +1,6 @@
 """W2: bounded owner-approved sequential dispatch over the unchanged W1 engine."""
 import shared_dispatch as shared
+import dependency_rules as rules
 import argparse
 import contextlib
 import hashlib
@@ -79,18 +80,8 @@ def model(path):
             raise ValueError('Missing task authority input.')
         inputs += paths
         tasks[name] = dict(item, project_path=str(project), target=str(target), group=group, depends_on=deps)
-    visiting, visited = set(), set()
-    def visit(name):
-        if name not in tasks or name in visiting:
-            raise ValueError('Unknown or cyclic dependency.')
-        if name in visited:
-            return
-        visiting.add(name)
-        for dep in tasks[name]['depends_on']:
-            visit(dep)
-        visiting.remove(name); visited.add(name)
-    for name in tasks:
-        visit(name)
+        rules.resources(item.get('resources', []))
+    rules.graph(tasks)
     return q, tasks, fingerprint(inputs)
 
 
@@ -279,6 +270,8 @@ class Queue:
                                  'recommendation': 'Inspect evidence; record a new owner-approved plan if inputs, allowance or integration must change.',
                                  'options': ['Review the preserved task evidence.', 'Approve revised inputs/limits in a separate queue; do not replay ambiguous work.'],
                                  'merge_authorized': False}
+        if status == 'resource_busy':
+            self.state['handoff']['recommendation'] = 'Wait for release. Resume only this queue within its original deadline.'
         if self.state.get('binding'):
             self.persist()
         else:
@@ -357,6 +350,8 @@ class Queue:
                     with target_locks(list(self.tasks.values())):
                         for name, job in self.state['jobs'].items():
                             self.reconcile(name, job)
+                        for name, task in self.tasks.items():
+                            rules.verify_edges(task, self.tasks, self.state['jobs'], self.baselines[name])
                         self.state.update(status='delivered_awaiting_merge', handoff={
                             'merge_authorized': False, 'verified_at': time.time(),
                             'freshness': 'Point-in-time remote observations, not a remote lock. Revalidate exact refs before owner-authorized merging.',
@@ -364,15 +359,21 @@ class Queue:
                         self.persist()
                     return self.state
                 ready = [t for n, t in self.tasks.items() if self.state['jobs'].get(n, {}).get('phase') != 'delivered'
-                         and all(self.state['jobs'].get(d, {}).get('phase') == 'delivered' for d in t['depends_on'])]
+                         and all(self.state['jobs'].get(d, {}).get('phase') == 'delivered' for d in rules.prerequisites(t))]
                 if not ready:
                     return self.stop('decision_required', 'Dependencies have no verified delivery.')
                 task = ready[0]
                 shared.check(target=task['target'],cycles=task['max_cycles'],pristine=True)
-                name = task['id']; job = self.state['jobs'].get(name) or self.reserve(task)
-                with target_locks([task, *[self.tasks[d] for d in task['depends_on']]]):
-                    for dep in task['depends_on']:
+                name = task['id']
+                parents = rules.prerequisites(task)
+                job = self.state['jobs'].get(name)
+                if not job and not any(task.get(k) for k in ('resources', 'code_requires', 'human_requires')):
+                    job = self.reserve(task)
+                with rules.leases(ROOT, task.get('resources', [])), target_locks([task, *[self.tasks[d] for d in parents]]):
+                    for dep in parents:
                         self.reconcile(dep, self.state['jobs'][dep])
+                    rules.verify_edges(task, self.tasks, self.state['jobs'], self.baselines[name])
+                    job = job or self.reserve(task)
                     if self.now() >= job['grant']['deadline']:
                         return self.stop('budget_exhausted', 'Reserved task deadline expired.', name)
                     self.guard()
@@ -386,6 +387,8 @@ class Queue:
                     except Exception as error:
                         job.update(phase='blocked', failure=str(error)); self.persist()
                         return self.stop('decision_required', 'Task did not produce an accepted W1 delivery: ' + str(error), name)
+        except rules.ResourceBusy as error:
+            return self.stop('resource_busy', str(error), name)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
             return self.stop('approval_or_budget_required', str(error))
 

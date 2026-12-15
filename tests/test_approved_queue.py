@@ -16,31 +16,33 @@ from development_loop import save
 import test_delivery_loop as fixtures
 
 
+def synthetic_browser(recorder, executable, directory, label='browser', **kwargs):
+    directory.mkdir(exist_ok=True)
+    entry = directory / 'index.html'; entry.write_text('Synthetic protocol fixture, not a real browser.')
+    result = {'status': 'PASS', 'userAgent': 'HeadlessChrome synthetic fixture; not real browser execution'}
+    save(recorder.folder / (label + '-result.json'), result)
+    (recorder.folder / (label + '-version.log')).write_text('Chrome synthetic fixture')
+    (recorder.folder / (label + '-dom.log')).write_text('<pre id="results">' + html.escape(json.dumps(result)) + '</pre>')
+    digest = queue.manifest(recorder.root)['digest']
+    for suffix in ['version', 'dom']:
+        save(recorder.folder / (label + '-' + suffix + '-execution.json'),
+             {'argv': [executable], 'input_digest': digest, 'exit_code': 0, 'synthetic': True})
+    save(recorder.folder / (label + '-binding.json'), {
+        'target_digest': digest, 'engine': 'actual Chrome headless', 'browser_version': 'Chrome synthetic fixture',
+        'harness': {'index.html': queue.hashlib.sha256(entry.read_bytes()).hexdigest()},
+        'harness_tree': __import__('browser_artifacts').tree(directory),
+        'result_sha256': queue.hashlib.sha256((recorder.folder / (label + '-result.json')).read_bytes()).hexdigest(),
+        'synthetic_protocol_fixture': True})
+    return result
+
+
 class QueueTests(unittest.TestCase):
     def setUp(self):
         self.fixture = fixtures.DeliveryTests()
         self.fixture.setUp(); self.addCleanup(self.fixture.doCleanups)
         f = self.fixture
         project = json.loads(f.project.read_text()); project['delivery']['mode'] = 'branch_report'; save(f.project, project)
-        def browser(recorder, executable, directory, label='browser', **kwargs):
-            directory.mkdir(exist_ok=True)
-            entry = directory / 'index.html'; entry.write_text('Synthetic protocol fixture, not a real browser.')
-            result = {'status': 'PASS', 'userAgent': 'HeadlessChrome synthetic fixture; not real browser execution'}
-            save(recorder.folder / (label + '-result.json'), result)
-            (recorder.folder / (label + '-version.log')).write_text('Chrome synthetic fixture')
-            (recorder.folder / (label + '-dom.log')).write_text('<pre id="results">' + html.escape(json.dumps(result)) + '</pre>')
-            digest = queue.manifest(recorder.root)['digest']
-            for suffix in ['version', 'dom']:
-                save(recorder.folder / (label + '-' + suffix + '-execution.json'),
-                     {'argv': [executable], 'input_digest': digest, 'exit_code': 0, 'synthetic': True})
-            save(recorder.folder / (label + '-binding.json'), {
-                'target_digest': digest, 'engine': 'actual Chrome headless', 'browser_version': 'Chrome synthetic fixture',
-                'harness': {'index.html': queue.hashlib.sha256(entry.read_bytes()).hexdigest()},
-                'harness_tree': __import__('browser_artifacts').tree(directory),
-                'result_sha256': queue.hashlib.sha256((recorder.folder / (label + '-result.json')).read_bytes()).hexdigest(),
-                'synthetic_protocol_fixture': True})
-            return result
-        f.browser_mock.side_effect = browser
+        f.browser_mock.side_effect = synthetic_browser
         self.base, self.control = f.base, f.control
         (self.control / '.gitignore').write_text('.local/\n')
         p = patch.object(queue, 'ROOT', self.control); p.start(); self.addCleanup(p.stop)
