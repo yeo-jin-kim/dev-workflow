@@ -1,6 +1,8 @@
 <!-- document-language: en -->
 # dev-workflow
 
+Keep verification paths and internal IDs in the private report. Link tracked documents to repository files or public references. Branch delivery checks added documentation before validation and publication, including incomplete work. Findings use the existing repair allowance.
+
 [M6 preflight](docs/16-pilot-preflight.md) binds registry access to the operator or one project. An inactive version 2 option checks a separately approved pair of direct deliveries against the shared journal. Isolated tests use synthetic workers. Existing grants, version 1 limits and service state remain unchanged. Real parallel execution requires separate approval.
 
 [M5 recovery](docs/15-crash-recovery.md) links managed admission, process ownership, publication and completion proof. Synthetic crash tests verify that ambiguous delivery cannot be replayed or accepted. The original charges and 1 managed slot remain reserved. No operating service or external session is enabled.
@@ -664,6 +666,8 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+검증 경로와 내부 ID는 비공개 보고서에 보관합니다. 저장소 문서에는 저장소 파일이나 공개 자료 링크를 사용합니다. 브랜치 전달 시 미완료 작업을 포함해 검증과 게시 전에 새 문서 내용을 검사합니다. 수정에는 기존 한도를 적용합니다.
 
 [M6 사전 검증](docs/16-pilot-preflight.md)은 레지스트리 접근을 운영자 또는 개별 프로젝트에 묶습니다. 비활성 버전 2 옵션은 별도 승인된 직접 전달 한 쌍을 공유 원장과 대조합니다. 격리 시험은 합성 Worker를 사용합니다. 기존 승인, 버전 1 한도와 서비스 상태는 유지합니다. 실제 병렬 실행은 별도 승인이 필요합니다.
 

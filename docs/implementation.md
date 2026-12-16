@@ -1,6 +1,12 @@
 <!-- document-language: en -->
 # Controller separation implementation record
 
+Keep verification paths and internal IDs in the private report. Link tracked documents to repository files or public references. Branch delivery checks added documentation before validation and publication, including incomplete work. Findings use the existing repair allowance.
+
+`tools/publication_docs.py` checks added lines in Markdown, text, AsciiDoc, reStructuredText and HTML files, including untracked documents and outgoing history. It looks for local file URLs, common workstation and controller paths and current private identifiers. Existing unchanged lines remain intact. `tools/delivery_loop.py` returns findings for repair before validation. `tools/delivery_publish.py` checks again before committing and after commit, ahead of push. Before push, the controller checks document additions and commit messages across all commits outside the confirmed remote base and candidate histories. This includes earlier local commits outside the task paths. Legacy run markers and full console identifiers block publication. New commit titles omit contract identifiers. The push uses the inspected SHA. A SHA-256 digest of the private run ID identifies a new interrupted commit for recovery. The checks do not redact documents or issue grants. They cannot identify every secret or encoding. Independent review remains required.
+
+`tests/test_delivery_loop.py` covers both pilot link forms, earlier history, reverted outgoing changes, repair within the original limit and refusal of incomplete publication after exhaustion.
+
 [M6 preflight](16-pilot-preflight.md) binds registry access to the operator or one project. An inactive version 2 option checks a separately approved pair of direct deliveries against the shared journal. Isolated tests use synthetic workers. Existing grants, version 1 limits and service state remain unchanged. Real parallel execution requires separate approval.
 
 [M5 recovery](15-crash-recovery.md) links managed admission, process ownership, publication and completion proof. Synthetic crash tests verify that ambiguous delivery cannot be replayed or accepted. The original charges and 1 managed slot remain reserved. No operating service or external session is enabled.
@@ -1223,6 +1229,12 @@ Validation: 361 tests passed in three fixed groups before final proof hardening.
 
 <!-- document-language: ko -->
 # 한국어 번역
+
+검증 경로와 내부 ID는 비공개 보고서에 보관합니다. 저장소 문서에는 저장소 파일이나 공개 자료 링크를 사용합니다. 브랜치 전달 시 미완료 작업을 포함해 검증과 게시 전에 새 문서 내용을 검사합니다. 수정에는 기존 한도를 적용합니다.
+
+`tools/publication_docs.py`는 Markdown, 텍스트, AsciiDoc, reStructuredText와 HTML 파일에서 추가한 줄을 검사합니다. 추적 전 문서와 게시할 이력도 포함합니다. 로컬 파일 URL, 일반적인 작업 장비 및 제어기 경로, 현재 비공개 식별자를 확인합니다. 변경하지 않은 기존 줄은 유지합니다. `tools/delivery_loop.py`는 검증 전에 발견 사항을 반환해 수정을 요청합니다. `tools/delivery_publish.py`는 커밋 직전과 커밋 후 푸시 전에 다시 검사합니다. 푸시 전에는 확인한 원격 기준 및 후보 이력에 없는 모든 커밋의 문서 추가분과 커밋 메시지를 검사합니다. 작업 경로 밖의 이전 로컬 커밋도 포함합니다. 이전 형식의 실행 표식이나 전체 콘솔 식별자가 있으면 게시를 차단합니다. 새 커밋 제목에는 계약 식별자를 넣지 않습니다. 검사한 SHA를 푸시합니다. 새 커밋 직후 중단되면 복구 시 비공개 실행 ID의 SHA-256 해시로 커밋을 식별합니다. 검사 과정에서 문서를 편집하거나 실행을 승인하지 않습니다. 모든 비밀 정보와 인코딩을 식별할 수 없으므로 독립 검토가 계속 필요합니다.
+
+`tests/test_delivery_loop.py`로 Pilot에서 발견한 두 링크 형식, 기존 이력, 게시할 이력에서 되돌린 변경, 기존 한도 내 수정과 한도 소진 후 미완료 게시 차단을 검사합니다.
 
 [M6 사전 검증](16-pilot-preflight.md)은 레지스트리 접근을 운영자 또는 개별 프로젝트에 묶습니다. 비활성 버전 2 옵션은 별도 승인된 직접 전달 한 쌍을 공유 원장과 대조합니다. 격리 시험은 합성 Worker를 사용합니다. 기존 승인, 버전 1 한도와 서비스 상태는 유지합니다. 실제 병렬 실행은 별도 승인이 필요합니다.
 

@@ -35,6 +35,11 @@ if Path(sys.argv[0]).name=='codex':
   if count==1 and fault=='review_repair':value='plausible'
   if count>1 and fault=='browser_repair' and 'project_observations' not in prompt:value='bad'
   (root/'task.txt').write_text(value);(root/'impl.md').write_text('Behavior, checks and limits documented.')
+  if fault=='private_docs' and count==1:
+   assert 'Keep operator evidence private' in prompt
+   (root/'impl.md').write_text('[proof](../../dev-workflow/.local/work-items/private-id/delivery/state.json)')
+  if fault=='private_docs' and count>1:
+   assert 'documentation_privacy' in prompt
   result={'summary':'synthetic worker','decision_requests':['Choose core semantics'] if fault=='decision' else []}
  elif schema=='publication.schema.json':
   baseline=re.search(r'"baseline_head":\s*"([^"]+)"',prompt).group(1)
@@ -130,6 +135,112 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(int((self.fixture_state/'workers').read_text()),1)
         commands=[json.loads(p.read_text())['argv'] for p in (self.base/'run').rglob('*.json') if p.name.endswith('.json') and 'argv' in json.loads(p.read_text())]
         self.assertFalse(any('pr' in argv for argv in commands))
+
+    def test_private_docs_repair_uses_only_existing_cycle(self):
+        os.environ['FIXTURE_FAULT'] = 'private_docs'
+        state = self.delivery(cycles=2).run()
+        self.assertEqual(state['status'], 'ready_for_merge_approval')
+        self.assertEqual(state['budget']['cycles'], 2)
+        self.assertEqual(self.browser_mock.call_count, 2)  # preflight and clean candidate
+        self.assertEqual(self.cmd('git', 'rev-list', '--count', 'main..work'), '1')
+        self.assertNotIn('private-id', self.cmd('git', 'show', 'work:impl.md', cwd=self.remote))
+
+    def test_private_docs_never_publish_on_exhaustion(self):
+        os.environ['FIXTURE_FAULT'] = 'private_docs'
+        state = self.delivery(cycles=1).run()
+        self.assertEqual(state['budget']['cycles'], 1)
+        self.assertIn('impl.md', state['publication_blocked_reason'])
+        self.assertNotIn('private-id', state['publication_blocked_reason'])
+        self.assertEqual(self.cmd('git', 'rev-parse', 'HEAD'), state['baseline_head'])
+        self.assertFalse(self.cmd('git', 'branch', '--list', 'work', cwd=self.remote))
+
+    def test_private_refs_in_new_or_modified_docs(self):
+        delivery = self.delivery()
+        delivery.contract['allowed_paths'].append('설명.MD')
+        for name in ('설명.MD', 'impl.md'):
+            for value in ('file:///Users/fixture/run', '../.local/work-items/item',
+                          'file%3A%2F%2F%2Ftmp%2Frun', '/Users/fixture/work',
+                          '설명\u00a0/Users/fixture/report', '.../delivery/attempt-001/report',
+                          delivery.state['run_id']):
+                with self.subTest(name=name, value=value):
+                    (self.repo/name).write_text('검증 [report](' + value + ')')
+                    with self.assertRaises(Halt) as blocked:
+                        delivery.publisher.check_documentation()
+                    self.assertEqual(blocked.exception.status, 'publication_blocked')
+                    self.assertNotIn(value, blocked.exception.message)
+            (self.repo/name).write_text('[design](docs/guide.md)')
+        delivery.publisher.check_documentation()
+
+    def test_historical_refs_preserved_but_outgoing_history_checked(self):
+        from publication_docs import check_outgoing
+        path = self.repo/'impl.md'
+        path.write_text('Prior file:///Users/fixture/proof\n')
+        self.cmd('git','commit','-qam','historic')
+        delivery = self.delivery()
+        path.write_text(path.read_text() + '[test](tests/test.py)\n')
+        delivery.publisher.check_documentation()
+        path.write_text('New ../../dev-workflow/.local/work-items/temp')
+        self.cmd('git','commit','-qam','leak')
+        self.cmd('git','revert','--no-edit','HEAD')
+        with self.assertRaises(Halt):
+            check_outgoing(self.repo, 'HEAD', delivery.state['baseline_head'], None, delivery.state)
+
+    def test_unpublished_predecessor_outside_scope_blocks_push(self):
+        hidden = self.repo/'other.MD'
+        hidden.write_text('[private](file:///Users/example/run)')
+        self.cmd('git','add',hidden.name)
+        self.cmd('git','commit','-qm','local predecessor')
+        self.cmd('git','rm','-q',hidden.name)
+        self.cmd('git','commit','-qm','removed')
+        delivery = self.delivery()
+        delivery.preflight()
+        delivery.implement({})
+        delivery.checks_and_browser()
+        delivery.review()
+        with self.assertRaisesRegex(Halt, 'outgoing documentation history'):
+            delivery.publisher.publish()
+        self.assertFalse(self.cmd('git','branch','--list','work',cwd=self.remote))
+
+    def test_old_run_and_console_ids_block_only_unpublished_history(self):
+        from publication_docs import check_outgoing
+        state = self.delivery().state
+        for subject in ('Workflow-Run: ' + '1'*32, 'console-' + 'a'*32,
+                        '콘솔 ID console-' + 'b'*32 + '를 검토했다'):
+            previous = self.cmd('git','rev-parse','HEAD')
+            self.cmd('git','commit','--allow-empty','-qm',subject)
+            with self.assertRaisesRegex(Halt, 'outgoing commit messages'):
+                check_outgoing(self.repo, 'HEAD', 'main', previous, state)
+        previous = self.cmd('git','rev-parse','HEAD')
+        self.cmd('git','commit','--allow-empty','-qm','fresh')
+        check_outgoing(self.repo, 'HEAD', 'main', previous, state)
+
+    def test_merge_checks_new_resolution_but_preserves_remote_history(self):
+        from publication_docs import check_outgoing
+        state = self.delivery().state
+        self.cmd('git','checkout','-qb','upstream')
+        (self.repo/'old.md').write_text('Prior /Users/fixture/history')
+        self.cmd('git','add','old.md')
+        self.cmd('git','commit','-qm','upstream')
+        self.cmd('git','checkout','-q','work')
+        self.cmd('git','commit','--allow-empty','-qm','candidate')
+        self.cmd('git','merge','--no-edit','upstream')
+        check_outgoing(self.repo, 'HEAD', 'upstream', None, state)
+        (self.repo/'impl.md').write_text('New /Users/fixture/resolution')
+        self.cmd('git','commit','--amend','--no-edit','-qa')
+        with self.assertRaisesRegex(Halt, 'outgoing documentation history'):
+            check_outgoing(self.repo, 'HEAD', 'upstream', None, state)
+
+    def test_existing_remote_history_and_new_private_message(self):
+        from publication_docs import check_outgoing
+        delivery = self.delivery()
+        (self.repo/'impl.md').write_text('Old /Users/example/log')
+        self.cmd('git','commit','-qam','prior')
+        previous = self.cmd('git','rev-parse','HEAD')
+        self.cmd('git','commit','--allow-empty','-qm','next')
+        check_outgoing(self.repo, 'HEAD', 'main', previous, delivery.state)
+        self.cmd('git','commit','--allow-empty','-qm',delivery.state['run_id'])
+        with self.assertRaisesRegex(Halt, 'outgoing commit messages'):
+            check_outgoing(self.repo, 'HEAD', 'main', previous, delivery.state)
 
     def test_absolute_publication_paths_complete_delivery(self):
         os.environ['FIXTURE_FAULT']='publication_absolute'
@@ -366,8 +477,11 @@ class DeliveryTests(unittest.TestCase):
 
     def test_w11_ambiguous_commit_resume_does_not_duplicate(self):
         d=self.delivery();d.preflight();d.implement({});d.checks_and_browser();d.review()
+        d.contract['id'] = 'console-' + 'a' * 32
         with patch.object(d.publisher,'remote_head',side_effect=Halt('publication_blocked','simulated crash after commit')):
             with self.assertRaises(Halt):d.publisher.publish()
+        self.assertNotIn(d.contract['id'], self.cmd('git','log','-1','--format=%B'))
+        self.assertNotIn(d.state['run_id'], self.cmd('git','log','-1','--format=%B'))
         head=git(self.repo,'rev-parse','HEAD');s=self.delivery().run()
         self.assertEqual(s['status'],'ready_for_merge_approval');self.assertEqual(head,git(self.repo,'rev-parse','HEAD'))
 

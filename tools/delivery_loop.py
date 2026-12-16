@@ -15,6 +15,7 @@ from contract_limits import validate_contract_limits
 from development_loop import effective_contract, lock, save, valid_review
 from delivery_evidence import Budget, Halt, Recorder, browser_run, fingerprint, git, manifest, environment_identity
 from delivery_publish import Publisher
+from publication_docs import GUIDANCE
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -339,8 +340,8 @@ class Delivery:
                   'Keep explicit contract decision boundaries for a wholly stale/already-fixed report. '
                   'Update implementation record and related design status, with precise scope and limitations. '
                   'Documentation is written before controller verification: describe current behavior and limits, '
-                  'label earlier check results as historical observations of their exact earlier candidate, and link '
-                  'the stable run evidence location for current verification and final report. Never claim an earlier '
+                  'label historical check results with their exact earlier candidate. ' + GUIDANCE +
+                  ' Never claim an earlier '
                   'digest certifies this candidate. Do not embed a claimed final digest of documents that contain it: '
                   'editing such a digest changes the digest again. The external report binds final source and results. '
                   'If previous failures exist, first inspect their exact logs and project observations. '
@@ -377,6 +378,11 @@ class Delivery:
 
     def checks_and_validate(self):
         self.checkpoint('checking')
+        try:
+            self.publisher.check_documentation()
+        except Halt as error:
+            # Feed the finding into the existing cycle, without allocating a retry.
+            return self.failure_feedback('documentation_privacy', error.message)
         before = manifest(self.root)
         results = []
         for i, argv in enumerate(self.contract['checks']):
@@ -432,6 +438,7 @@ class Delivery:
 
     def publication_review(self, prompt, label, cap, reserve):
         """Clarify contradictory positive metadata once; never clear decisions ourselves."""
+        prompt += '\nReject new private documentation references. ' + GUIDANCE
         prompt += '\nUse decision_requests=[] unless an actual unresolved owner choice is required. Authorized WIP publication and withheld merge/acceptance are boundaries, not new questions.'
         for number in range(2):
             name=label if number==0 else label+'-format'
@@ -588,6 +595,7 @@ class Delivery:
                 return
             if origin == 'decision_required' and 'inputs changed' in error.message:
                 raise Halt('publication_blocked', 'Protected inputs changed; no trusted safety review can be started.')
+            self.publisher.check_documentation()
             self.budget.remaining(reserve=15)
             result = self.recorder.folder / 'publication-safety.json'
             current = manifest(self.root)['digest']

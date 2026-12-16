@@ -7,6 +7,7 @@ import re
 import time
 
 from development_loop import save, valid_review
+from publication_docs import check_documents, check_outgoing
 from delivery_evidence import Halt, git, manifest, environment_identity
 
 
@@ -208,6 +209,12 @@ class Publisher:
         except ValueError as error:
             raise Halt('publication_blocked', str(error)) from error
 
+    def check_documentation(self):
+        try:
+            check_documents(self.root, self.state['baseline_head'], self.contract['allowed_paths'], self.state)
+        except (ValueError, OSError) as error:
+            raise Halt('publication_blocked', 'Cannot verify candidate documentation.') from error
+
     def refresh_base(self):
         """Merge new target only in isolated candidate; force fresh checks/review."""
         base = self.remote_head(self.config['base'])
@@ -253,15 +260,17 @@ class Publisher:
         if not incomplete and state.get('accepted_dependency_binding') != state.get('environment_binding'):
             raise Halt('changes_requested', 'Dependency probe changed after review.')
         paths = self.scope()
+        self.check_documentation()
         parent = state[parent_key]
         head = git(self.root, 'rev-parse', 'HEAD')
-        marker = 'Workflow-Run: ' + state['run_id']
+        # Identify our own interrupted commit without exposing the private run ID.
+        marker = 'Workflow-Commit: ' + hashlib.sha256(state['run_id'].encode()).hexdigest()
         if head == parent:
             if git(self.root, 'status', '--porcelain'):
                 if not paths:
                     raise Halt('publication_blocked', 'No authorized task paths to commit.')
                 self.capture(['git', '--literal-pathspecs', 'add', '--all', '--', *paths], 'stage-reviewed-paths')
-                self.capture(['git', 'commit', '-m', self.contract['id'] + '\n\n' + marker], 'commit-reviewed')
+                self.capture(['git', 'commit', '-m', 'Update project files for branch review\n\n' + marker], 'commit-reviewed')
                 head = git(self.root, 'rev-parse', 'HEAD')
         elif marker not in git(self.root, 'log', '-1', '--format=%B') or git(self.root, 'rev-parse', 'HEAD^') != parent:
             # An unrecorded commit may be ours after a crash, but not someone else's.
@@ -278,6 +287,7 @@ class Publisher:
         actual = self.remote_head(cfg['head'])
         if actual not in (state.get('remote_head'), head):
             raise Halt('decision_required', 'Published branch moved externally; expected revision no longer matches.')
+        check_outgoing(self.root, head, state['base_sha'], actual, state)
         from shared_recovery import publication, confirm
         intent = publication(self, head, actual, incomplete)
         if actual != head:
@@ -286,7 +296,7 @@ class Publisher:
                 self.scope()
             destination = push_destination(self.root, cfg)
             self.capture(['git', '-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential',
-                          'push', destination, (head if intent or 'integration' in state else 'HEAD') + ':refs/heads/' + cfg['head']], 'push-reviewed')
+                          'push', destination, head + ':refs/heads/' + cfg['head']], 'push-reviewed')
         if self.remote_head(cfg['head']) != head:
             raise Halt('publication_blocked', 'Remote branch does not equal reviewed commit.')
         confirm(intent)

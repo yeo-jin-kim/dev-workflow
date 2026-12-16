@@ -18,6 +18,10 @@ work and record passing checks, failed/missing checks and review status truthful
 Commit/push does not mean acceptance, merge or deployment. Never force-push,
 publish private logs/source data, or bypass review to claim completion.
 
+Keep verification paths, work item IDs and run IDs in the private report.
+Tracked documentation describes checks, results and limitations in both languages.
+Use repository-relative links or public references. Never link to operator files.
+
 ## Solo-development delivery policy
 
 The owner authorized the maintaining agent on 2026-12-15 to fast-forward
@@ -92,6 +96,10 @@ Reuse existing repositories/worktrees. Do not create a checkout for every small 
 보존하고 통과·실패·누락 검사와 검토 상태를 사실대로 기록한다.
 commit/push는 승인·병합·배포를 뜻하지 않는다. 강제 push, 비공개 로그·원문 데이터 게시,
 검토 우회를 통한 완료 주장을 하지 않는다.
+
+검증 경로, 작업 ID와 실행 ID는 비공개 보고서에 보관한다.
+저장소 문서에는 검사, 결과와 한계를 두 언어로 설명한다.
+저장소 상대 링크나 공개 자료를 사용하고 운영자 파일로 연결하지 않는다.
 
 ## 1인 개발 결과 전달 정책
 
