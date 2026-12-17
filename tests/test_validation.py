@@ -112,7 +112,7 @@ class ValidationTests(unittest.TestCase):
         expected = {
             '.github/workflows/mobile.yml', 'ci/StorySmoke.swift', 'ci/add_ui_target.rb',
             'ci/ios_check.py', 'mobile/package-lock.json', 'mobile/package.json',
-            'mobile/scripts/patch-expo-jsi.cjs',
+            'mobile/scripts/patch-expo-jsi.cjs', 'mobile/scripts/patch-mail.cjs',
         }
         self.assertEqual(set(self.spec['policy']['inputs']), expected)
         self.setup_delivery()

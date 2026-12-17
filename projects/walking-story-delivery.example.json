@@ -48,9 +48,10 @@
       "ci/StorySmoke.swift": "69f047ac9abd8cd7a30f49a0969c2dc6c3758df27a22ea236a5128f793ae309e",
       "ci/add_ui_target.rb": "9d8df0e0372715f4e6884135045bead92da285110744bc84831f361d62e13cc7",
       "ci/ios_check.py": "6ea67b04979c57ea85efebeea0a584688cd394fe7d2cee18098fb92db96faee9",
-      "mobile/package-lock.json": "e5904875581c0b358b1fdbd6a834b716007387fb89926e1c14f895d0b58d0f8f",
-      "mobile/package.json": "e1d2fb007fdc97d308d1258308d59b34a29a500d02424e58141820d3a2c57a85",
-      "mobile/scripts/patch-expo-jsi.cjs": "f8969f8bef498a74c3afdaf5b4e4c50efde1037cd32cc79909652327ce57270a"
+      "mobile/package-lock.json": "d63c715f080d22e1c1664a161d9290a5ea4be394bd487c3cd96ee07c95bfd191",
+      "mobile/package.json": "c1aeaab406a9fab3bc7c5291de1eca49bfc47bbf7cab4ce9b943fdaf1c96f558",
+      "mobile/scripts/patch-expo-jsi.cjs": "f8969f8bef498a74c3afdaf5b4e4c50efde1037cd32cc79909652327ce57270a",
+      "mobile/scripts/patch-mail.cjs": "3e7e1c876fb035cdd2428602684efb635f82511bdee042fdd1bf24cdcda69241"
     }
   }
 }
