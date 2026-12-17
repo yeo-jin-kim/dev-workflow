@@ -23,6 +23,8 @@ The [stage merge policy](AGENTS.md) authorizes the maintainer to fast-forward ve
 
 [Mac Local Runner](docs/12-mac-local-runner.md) adds an opt-in handoff for one approved console goal. The original clocks and cycle cap apply through waiting and execution. Synthetic tests cover duplicate admission, stop, recovery, expiry before branch creation and rejection of standalone intake after interrupted setup. The example is disabled. Live service and pilot verification remain pending.
 
+[Walking Story validation](docs/11-validation-adapters.md) pins the reviewed camera dependency at `963aacf`. Isolated checks passed 265 unit tests and 1 Simulator relaunch test on a Release build. The example stays disabled. Camera hardware remains unverified.
+
 [M2.2 preflight](docs/11-validation-adapters.md) updates two reviewed package hashes for Walking Story main at `62e25c8`. The local Simulator tool probe passed. The delivery example remains disabled. No pilot, service or new allowance is authorized.
 
 [M2.1](docs/11-validation-adapters.md) keeps Chrome mandatory for browser profiles and adds a pinned iOS Simulator adapter. Synthetic delivery passed. [Walking Story CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49432239853) passed on 2855487, including Release Simulator UI. Local CoreSimulator was unavailable during M2.1. Activation is disabled.
@@ -688,6 +690,8 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 [단계별 병합 정책](AGENTS.md)에 따라 유지보수 담당자는 기존 정책을 유지하는 컨트롤러 변경을 로컬 검사, 독립 검토와 해당 커밋의 푸시 CI 통과 후 fast-forward로 병합한다. 단계마다 main CI를 확인한다. 대상 저장소 병합과 실제 운영 작업은 별도 승인 요건을 유지한다.
 
 [Mac Local Runner](docs/12-mac-local-runner.md)는 승인된 콘솔 목표 하나를 선택적으로 상주 실행기에 인계한다. 대기와 실행에 원래 두 시계와 수정 횟수 한도를 적용한다. 합성 검사로 중복 인수, 중지, 복구, 브랜치 생성 전 만료와 준비 중단 후 독립 접수 차단을 검증한다. 예시는 비활성 상태다. 실제 서비스와 파일럿 검증은 보류한다.
+
+[Walking Story 검증](docs/11-validation-adapters.md)은 `963aacf`에서 검토한 카메라 의존성을 고정한다. 격리 환경에서 단위 시험 265개와 Release 빌드의 시뮬레이터 재실행 시험 1개가 통과했다. 예제는 비활성 상태를 유지한다. 실기기 카메라는 검증하지 않았다.
 
 [M2.2 사전 검증](docs/11-validation-adapters.md)에서 Walking Story main `62e25c8`의 패키지 해시 두 개를 검토하고 갱신했다. 로컬 시뮬레이터 도구 검사는 통과했다. 전달 예시는 비활성 상태다. 파일럿, 서비스, 새 실행 한도를 승인하지 않는다.
 

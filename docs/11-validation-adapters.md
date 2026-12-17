@@ -24,6 +24,14 @@ The current Mac could list iOS 26.3 and run `python -I ci/ios_check.py probe` fo
 
 For macOS processes exchanging monotonic deadlines, use the same tested interpreter for parent and child. On this host Python 3.9.6 rejected cross-process clock samples. Python 3.13.13 passed the process-stop checks. Preserve the original clock guards. Check noninteractive `git ls-remote origin refs/heads/main`, repository identity, Git author configuration and active push CI in the intended environment. Keep credentials outside tracked files. Repeat [disabled registration](10-project-registration.md) on a clean current base. Registration alone cannot activate delivery, authorize a task or reset a deadline.
 
+## Camera dependency review · 2026-12-17
+
+[Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/963aacf629892fb1c034db14a3c0277c3bd269f9) adds `expo-camera` for still photos. The locked 58.0.15 satisfies both the Expo SDK range `~58.0.14` and the app range `~58.0.15`. The lockfile also adds `barcode-detector` 3.2.6, `zxing-wasm` 3.1.9 and `@types/emscripten` 1.41.6. Existing package entries, scripts and overrides are unchanged from `ddfb44a`. The camera plugin disables barcode scanning and its Android audio recording option. These settings do not remove permissions used by other modules.
+
+Only the 2 package hashes change in the policy and disabled delivery example. All 7 inputs remain mandatory. Tests rejected each changed file before probing and rejected both mixed versions. Keep historical evidence with its original controller and policy. The new policy rejects old plans. Never rewrite an existing grant or proof to match new hashes.
+
+On iOS 26.3, a disposable iPhone 17 passed `testStorySurvivesRelaunch` in a Release build after type checking, 265 unit tests and lint. The build included `ExpoCamera` and the local `WalkingPhotos` metadata reader. Prebuild reported the existing React Native 0.88.1 versus recommended 0.88.2. The dependency stayed pinned. The test covers persistence of a synthetic story. It does not exercise photo capture, EXIF results, audio, device AI or Android. Keep the registration read-only pending a separately reviewed rollout and task approval.
+
 <!-- document-language: ko -->
 # 한국어 번역
 
@@ -51,3 +59,11 @@ M2.2 전에 두 브랜치를 독립 검토하고 네이티브 결과와 해당 �
 현재 Mac에서 iOS 26.3 목록을 조회하고 iPhone 17을 대상으로 `python -I ci/ios_check.py probe`를 실행했다. 일회용 소스 아카이브에 설치 단계 스크립트를 비활성화한 채 의존성을 설치한 뒤 검토한 프로젝트 postinstall을 명시적으로 실행했다. 타입 검사, 테스트 149개와 린트가 통과했다. [main push CI](https://github.com/yeo-jin-kim/walking-story/actions/runs/49528172772)에서 javascript는 통과했고 simulator는 생략했다. 이 검사로 Release 빌드, XCTest 결과나 기능 수락을 입증할 수 없다.
 
 macOS에서 단조 시계 기준 기한을 공유하는 부모와 자식 프로세스에 동일한 검증된 인터프리터를 사용한다. 이 환경의 Python 3.9.6은 프로세스 간 시간 표본을 거부했다. Python 3.13.13은 프로세스 중단 검사를 통과했다. 기존 시계 보호 로직은 유지한다. 실제 사용할 환경에서 비대화형 `git ls-remote origin refs/heads/main`, 저장소 식별 정보, Git 작성자 설정과 push CI 활성 상태를 검사한다. 인증 정보는 추적 파일 밖에 둔다. 깨끗한 최신 기준에서 [비활성 등록](10-project-registration.md)을 다시 수행한다. 등록만으로 전달을 활성화하거나 작업을 승인하거나 기한을 초기화할 수 없다.
+
+## 카메라 의존성 검토 · 2026-12-17
+
+[Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/963aacf629892fb1c034db14a3c0277c3bd269f9)에 사진 촬영용 `expo-camera`가 추가됐다. 고정 버전 58.0.15는 Expo SDK 범위 `~58.0.14`와 앱 범위 `~58.0.15`를 모두 충족한다. 잠금 파일에는 `barcode-detector` 3.2.6, `zxing-wasm` 3.1.9, `@types/emscripten` 1.41.6도 추가됐다. 기존 패키지 항목, 스크립트, 버전 재정의는 `ddfb44a`와 같다. 카메라 플러그인에서 바코드 스캔과 Android 녹음 옵션을 껐다. 이 설정으로 다른 모듈이 사용하는 권한까지 제거되지는 않는다.
+
+정책과 비활성 전달 예제에서 패키지 해시 2개만 변경한다. 필수 입력 7개를 유지한다. 각 파일이 바뀌면 도구 검사 전에 차단되며 이전 값과 새 값을 섞은 두 경우도 거부됐다. 과거 증빙은 원래 컨트롤러와 정책에 연결해 보존한다. 새 정책은 이전 계획을 거부한다. 새 해시에 맞추기 위해 기존 승인이나 증빙을 다시 쓰지 않는다.
+
+타입 검사, 단위 시험 265개와 린트를 통과한 뒤 iOS 26.3의 일회용 iPhone 17에서 Release 빌드의 `testStorySurvivesRelaunch`가 통과했다. 빌드에는 `ExpoCamera`와 로컬 사진 메타데이터 판독 모듈 `WalkingPhotos`가 포함됐다. 사전 빌드에서 React Native 현재 버전 0.88.1과 권장 버전 0.88.2의 차이를 안내했다. 고정 버전은 유지했다. 시험 범위는 합성 이야기의 저장과 복구다. 사진 촬영, EXIF 결과, 오디오, 기기 AI와 Android 동작은 시험하지 않았다. 별도 운영 반영 검토와 작업 승인 전까지 등록 항목을 읽기 전용으로 유지한다.
