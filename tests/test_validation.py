@@ -83,7 +83,9 @@ class ValidationTests(unittest.TestCase):
         udid = str(uuid.uuid4())
         for name,obj in {
             'tools.json':tools,'simulator.json':dict(name='StorySmoke-'+uuid.uuid4().hex,udid=udid),
-            'bundle.json':{'WalkingStory':'0'*64,'main.jsbundle':'1'*64},
+            'bundle.json':{'WalkingStory':'0'*64,'main.jsbundle':'1'*64,
+                'PlugIns/WalkingStoryShare.appex/WalkingStoryShare':'2'*64,
+                'PlugIns/WalkingStoryShare.appex/Info.plist':'3'*64},
             'summary.log':dict(result='Passed',passedTests=1,totalTestCount=1,failedTests=0,
                 devicesAndConfigurations=[dict(device=dict(deviceId=udid))]),
             'tests.log':dict(nodeType='Test Case',name='testStorySurvivesRelaunch()',result='Passed')
@@ -112,7 +114,18 @@ class ValidationTests(unittest.TestCase):
         expected = {
             '.github/workflows/mobile.yml', 'ci/StorySmoke.swift', 'ci/add_ui_target.rb',
             'ci/ios_check.py', 'mobile/package-lock.json', 'mobile/package.json',
-            'mobile/scripts/patch-expo-jsi.cjs', 'mobile/scripts/patch-mail.cjs',
+            'mobile/scripts/patch-expo-jsi.cjs', 'mobile/app.json',
+            'mobile/plugins/withWalkingShare.cjs',
+            'mobile/modules/walking-share/package.json',
+            'mobile/modules/walking-share/expo-module.config.json',
+            'mobile/modules/walking-share/extension/ShareViewController.swift',
+            'mobile/modules/walking-share/ios/PostcardMovie.swift',
+            'mobile/modules/walking-share/ios/ShareInbox.swift',
+            'mobile/modules/walking-share/ios/WalkingShare.podspec',
+            'mobile/modules/walking-share/ios/WalkingShareModule.swift',
+            'mobile/modules/walking-share/android/build.gradle',
+            'mobile/modules/walking-share/android/src/main/AndroidManifest.xml',
+            'mobile/modules/walking-share/android/src/main/java/expo/modules/walkingshare/WalkingShareModule.kt',
         }
         self.assertEqual(set(self.spec['policy']['inputs']), expected)
         self.setup_delivery()
@@ -127,6 +140,23 @@ class ValidationTests(unittest.TestCase):
                         self.adapter.preflight(self.d)
                     path.write_bytes(original)
             command.assert_not_called()
+
+    def test_embedded_share_extension_is_mandatory(self):
+        self.seal()
+        path = self.raw/'bundle.json'
+        original = v.read(path)
+        for name in ('PlugIns/WalkingStoryShare.appex/WalkingStoryShare',
+                     'PlugIns/WalkingStoryShare.appex/Info.plist'):
+            for value in (None, 'invalid', 123):
+                with self.subTest(name=name, value=value):
+                    bundle = original.copy()
+                    if value is None:
+                        del bundle[name]
+                    else:
+                        bundle[name] = value
+                    path.write_text(json.dumps(bundle))
+                    with self.assertRaisesRegex(ValueError, 'Incomplete app bundle'):
+                        v.validate_before_publication(self.d, self.digest)
 
     def test_tamper(self):
         self.seal()

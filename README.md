@@ -23,7 +23,7 @@ The [stage merge policy](AGENTS.md) authorizes the maintainer to fast-forward ve
 
 [Mac Local Runner](docs/12-mac-local-runner.md) adds an opt-in handoff for one approved console goal. The original clocks and cycle cap apply through waiting and execution. Synthetic tests cover duplicate admission, stop, recovery, expiry before branch creation and rejection of standalone intake after interrupted setup. The example is disabled. Live service and pilot verification remain pending.
 
-[Walking Story validation](docs/11-validation-adapters.md) now covers `165b848`, including the additional mail installation script. All 8 protected inputs are required. The isolated checks passed 279 unit tests and 1 Simulator relaunch test. The example remains disabled.
+[Walking Story validation](docs/11-validation-adapters.md) covers `7969f0f`. It checks 19 protected inputs before the Simulator probe and requires hashes for the embedded share extension executable and its property list. Type checking, 288 unit tests, lint and 1 Release relaunch test passed. Sharing from another app and Android behavior remain untested. The example stays disabled.
 
 [M2.2 preflight](docs/11-validation-adapters.md) updates two reviewed package hashes for Walking Story main at `62e25c8`. The local Simulator tool probe passed. The delivery example remains disabled. No pilot, service or new allowance is authorized.
 
@@ -691,7 +691,7 @@ The goal console now records claim-bound cooperative stop requests, blocks furth
 
 [Mac Local Runner](docs/12-mac-local-runner.md)는 승인된 콘솔 목표 하나를 선택적으로 상주 실행기에 인계한다. 대기와 실행에 원래 두 시계와 수정 횟수 한도를 적용한다. 합성 검사로 중복 인수, 중지, 복구, 브랜치 생성 전 만료와 준비 중단 후 독립 접수 차단을 검증한다. 예시는 비활성 상태다. 실제 서비스와 파일럿 검증은 보류한다.
 
-[Walking Story 검증](docs/11-validation-adapters.md)은 추가된 메일 설치 스크립트를 포함해 `165b848`을 대상으로 한다. 보호 입력 8개가 모두 필수다. 격리 환경에서 단위 시험 279개와 시뮬레이터 재실행 시험 1개가 통과했다. 예제는 비활성 상태다.
+[Walking Story 검증](docs/11-validation-adapters.md)은 `7969f0f`을 대상으로 한다. 시뮬레이터 환경 확인 전 보호 입력 19개를 검사하며 앱에 포함된 공유 확장 실행 파일과 속성 목록의 해시를 요구한다. 타입 검사, 단위 시험 288개, 린트 및 Release 재실행 시험 1개가 통과했다. 다른 앱에서 공유하는 동작과 Android 동작은 시험하지 않았다. 예제는 계속 비활성 상태다.
 
 [M2.2 사전 검증](docs/11-validation-adapters.md)에서 Walking Story main `62e25c8`의 패키지 해시 두 개를 검토하고 갱신했다. 로컬 시뮬레이터 도구 검사는 통과했다. 전달 예시는 비활성 상태다. 파일럿, 서비스, 새 실행 한도를 승인하지 않는다.
 

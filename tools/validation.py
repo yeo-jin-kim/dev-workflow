@@ -117,7 +117,13 @@ def mobile_result(folder, digest, plan, target, original):
         raise ValueError('Missing Simulator or toolchain identity')
     uuid.UUID(sim['udid'])
     bundle = read(raw/'bundle.json')
-    if not all(re.fullmatch('[0-9a-f]{64}',bundle.get(k,'')) for k in [spec['app'],'main.jsbundle']):
+    extra = spec.get('required_bundle_files')
+    if not isinstance(extra, list) or not extra or not all(isinstance(k, str) and k for k in extra):
+        raise ValueError('Missing required bundle files in validation contract')
+    required = [spec['app'], 'main.jsbundle', *extra]
+    if not isinstance(bundle, dict) or not all(
+            isinstance(bundle.get(k), str) and re.fullmatch('[0-9a-f]{64}', bundle[k])
+            for k in required):
         raise ValueError('Incomplete app bundle')
     summary = read(raw/'summary.log')
     tests = list(test_nodes(read(raw/'tests.log')))

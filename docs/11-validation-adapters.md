@@ -6,7 +6,7 @@ The disabled [delivery example](../projects/walking-story-delivery.example.json)
 ## Delivery and verification
 
 1. The approved project selects one adapter in tools/validation.py. Existing browser profiles retain the real Chrome JavaScript probe, protected harness, DOM and project validator. Missing, ambiguous or unknown choices block before implementation. The existing checks_and_browser entry delegates to checks_and_validate.
-2. For iOS, match the repository, push job and complete [policy](../contracts/walking-story/ios-validation.json). Protect all 8 files in the materialized task, including package scripts and CI. Verify their hashes before probing and running. A change requires separate policy review. Run the target's ci/ios_check.py with isolated Python imports through Recorder under the existing deadline, with a 2400-second verification cap and 120-second reserve. A missing runtime blocks execution. No alternate validator or budget extension.
+2. For iOS, match the repository, push job and complete [policy](../contracts/walking-story/ios-validation.json). Protect all 19 files in the materialized task, including package scripts and CI. Verify their hashes before probing and running. A change requires separate policy review. Run the target's ci/ios_check.py with isolated Python imports through Recorder under the existing deadline, with a 2400-second verification cap and 120-second reserve. A missing runtime blocks execution. No alternate validator or budget extension.
 3. After contract checks, use a temporary mobile snapshot, fresh DerivedData and a disposable iPhone 17 on iOS 26. Run npm ci, typecheck, TAP unit tests, lint, Expo prebuild, Pods, Release build and XCTest. Start a synthetic story and check persistence after relaunch. Archive logs, bundle hashes and smoke.xcresult in the attempt. Inspect interrupted runs manually for orphaned devices. Never reset shared simulators. Path separation and locks are cooperative.
 4. Seal validation.json against the input manifest, tool versions, device UUID, test counts, UI case, command and raw artifact hashes. Check the seal before candidate publication and acceptance. Incomplete safety-reviewed saves remain unaccepted. Bind the proof to the ready report identity. Recheck it at queue completion and human handoff. Review-only recovery binds the copied proof to the original run and attempt. The console shows a Simulator gate. The digest detects changes to captured results. It cannot independently attest to an honest host or prove task semantics.
 
@@ -34,11 +34,21 @@ On iOS 26.3, a disposable iPhone 17 passed `testStorySurvivesRelaunch` in a Rele
 
 ## Mail, contacts and calendar review · 2026-12-17
 
-[Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/165b84872b65ae8785ceec5ac317f51331858eb1) advanced during the camera checks. The current contract supersedes the camera-only snapshot. It replaces the 2 package hashes and adds `mobile/scripts/patch-mail.cjs` as the 8th mandatory input. The disabled example must match the full policy. The read-only registration remains separate and grants no authority.
+[Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/165b84872b65ae8785ceec5ac317f51331858eb1) advanced during the camera checks. The contract at that point superseded the camera-only snapshot. It replaced the 2 package hashes and added `mobile/scripts/patch-mail.cjs` as the 8th mandatory input. The disabled example must match the full policy. The read-only registration remains separate and grants no authority.
 
 From `963aacf`, the lock adds `expo-calendar` 58.0.8, `expo-contacts` 58.0.12, `htmlparser2` 10.1.0, its nested `entities` 7.0.1 and `postal-mime` 4.2.1. Both native versions match the Expo SDK ranges. The postinstall runs the existing JSI patch and then joins MIME byte chunks without a native Blob. An offline inspection confirmed changes only to the 4 expected decoder files, a stable second run and rejection of an unfamiliar decoder. Review this script and its pinned package together on future changes.
 
 All 8 individual input changes failed before probing. Omitting the script or mixing package revisions also failed. Type checking, 279 unit tests, lint and a Release build passed. On iOS 26.3.1 a disposable iPhone 17 passed `testStorySurvivesRelaunch`. This verifies synthetic story persistence. It does not verify live contact or calendar permissions, personal email, camera hardware or Android. Do not migrate historical approvals or proofs to this policy.
+
+## Native sharing review · 2026-12-20
+
+[Walking Story](https://github.com/yeo-jin-kim/walking-story/commit/7969f0f3dbf7ced5cd75c1cbb29268a0ff46a67d) removed `htmlparser2`, its nested `entities`, `postal-mime` and `mobile/scripts/patch-mail.cjs` since `165b848`. All retained dependency entries match. Installation now runs only the existing JSI patch. The platform launch scripts changed, but verification still uses the pinned harness.
+
+The contract and disabled example require 19 inputs. They retain 7 paths with refreshed package hashes and add `mobile/app.json`, `mobile/plugins/withWalkingShare.cjs` and 10 files under `mobile/modules/walking-share`. The Android files are checked for changes only. Check the module inventory when reviewing a new revision. Keep old plans and proofs with their original policy.
+
+The build must record hashes for the app executable, `main.jsbundle`, `PlugIns/WalkingStoryShare.appex/WalkingStoryShare` and `PlugIns/WalkingStoryShare.appex/Info.plist`. The [validator](../tools/validation.py) rejects missing or malformed entries. [Regression tests](../tests/test_validation.py) exercise each protected input and both extension entries. The generated app and extension declared the same inbox access group.
+
+Type checking, 288 unit tests, lint and the Release build passed. A disposable iPhone 17 on iOS 26.3.1 passed `testStorySurvivesRelaunch`. This confirms synthetic story persistence and extension packaging. It does not exercise the share sheet, signed keychain handoff, actual PDF extraction, video export or Android. Registration stays read-only. No task, service or deployment is authorized.
 
 <!-- document-language: ko -->
 # 한국어 번역
@@ -50,7 +60,7 @@ All 8 individual input changes failed before probing. Omitting the script or mix
 ## 전달 및 검증
 
 1. 승인된 프로젝트가 tools/validation.py에서 어댑터 하나를 선택한다. 기존 브라우저 프로필은 실제 Chrome 자바스크립트 실행 확인, 보호된 검증 도구, DOM 및 프로젝트 검증기를 유지한다. 누락·중복·미지원 설정은 구현 전에 차단한다. 기존 checks_and_browser 진입점은 checks_and_validate에 위임한다.
-2. iOS에서는 저장소, push 작업 및 전체 [정책](../contracts/walking-story/ios-validation.json)을 대조한다. 생성된 작업에서 패키지 스크립트와 CI를 포함한 파일 8개를 보호한다. 환경 확인과 실행 전에 해시를 검사한다. 변경 시 별도 정책 검토가 필요하다. 기존 기한 안에서 Recorder를 통해 대상의 ci/ios_check.py를 Python 가져오기 격리 모드로 실행한다. 검증 상한은 2400초이며 120초를 남긴다. 런타임이 없으면 차단한다. 대체 검증이나 한도 연장은 없다.
+2. iOS에서는 저장소, push 작업 및 전체 [정책](../contracts/walking-story/ios-validation.json)을 대조한다. 생성된 작업에서 패키지 스크립트와 CI를 포함한 파일 19개를 보호한다. 환경 확인과 실행 전에 해시를 검사한다. 변경 시 별도 정책 검토가 필요하다. 기존 기한 안에서 Recorder를 통해 대상의 ci/ios_check.py를 Python 가져오기 격리 모드로 실행한다. 검증 상한은 2400초이며 120초를 남긴다. 런타임이 없으면 차단한다. 대체 검증이나 한도 연장은 없다.
 3. 계약 검사 후 임시 모바일 사본, 새 DerivedData 및 일회용 iOS 26 iPhone 17을 사용한다. npm ci, 타입 검사, TAP 단위 테스트, 린트, Expo prebuild, Pods, Release 빌드 및 XCTest를 실행한다. 합성 이야기를 시작하고 재실행 후 저장을 확인한다. 로그, 번들 해시와 smoke.xcresult를 시도별로 보관한다. 중단 시 남은 기기를 수동 확인한다. 공유 시뮬레이터를 초기화하지 않는다. 경로 분리와 잠금은 협조적이다.
 4. 입력 명세, 도구 버전, 기기 UUID, 테스트 수, UI 사례, 명령과 원본 산출물 해시를 validation.json에 결속한다. 후보 게시 및 수락 전에 다시 확인한다. 안전 검토 후 저장한 미완료 작업은 미수락 상태를 유지한다. 준비 완료 보고서 식별자에 근거를 포함한다. 큐 완료와 사용자 인계 시 재검사한다. 검토 전용 복구에서는 복사한 근거를 원본 실행과 시도에 연결한다. 콘솔에 시뮬레이터 검증 항목을 표시한다. 해시는 수집한 결과의 변경을 탐지한다. 호스트 신뢰성이나 작업 의미를 독립적으로 입증할 수 없다.
 
@@ -78,8 +88,18 @@ macOS에서 단조 시계 기준 기한을 공유하는 부모와 자식 프로�
 
 ## 메일·연락처·캘린더 검토 · 2026-12-17
 
-카메라 검증 중 [Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/165b84872b65ae8785ceec5ac317f51331858eb1)이 갱신됐다. 현재 계약은 카메라만 추가된 시점의 기준을 대체한다. 패키지 해시 2개를 바꾸고 `mobile/scripts/patch-mail.cjs`를 8번째 필수 입력으로 추가한다. 비활성 예제는 정책 전체와 일치해야 한다. 읽기 전용 등록은 별도로 유지하며 실행 권한을 부여하지 않는다.
+카메라 검증 중 [Walking Story main](https://github.com/yeo-jin-kim/walking-story/commit/165b84872b65ae8785ceec5ac317f51331858eb1)이 갱신됐다. 당시 계약은 카메라만 추가된 시점의 기준을 대체했다. 패키지 해시 2개를 바꾸고 `mobile/scripts/patch-mail.cjs`를 8번째 필수 입력으로 추가했다. 비활성 예제는 정책 전체와 일치해야 한다. 읽기 전용 등록은 별도로 유지하며 실행 권한을 부여하지 않는다.
 
 `963aacf` 이후 잠금 파일에 `expo-calendar` 58.0.8, `expo-contacts` 58.0.12, `htmlparser2` 10.1.0, 그 하위의 `entities` 7.0.1과 `postal-mime` 4.2.1을 추가했다. 네이티브 모듈 두 버전은 Expo SDK 범위에 맞는다. 설치 후 기존 JSI 패치를 실행한 뒤 네이티브 Blob 없이 MIME 바이트 조각을 합치도록 수정한다. 오프라인 검사에서 예상한 디코더 파일 4개만 바뀌고 재실행 결과가 같으며, 알 수 없는 디코더에서는 중단되는 것을 확인했다. 이후 변경 시 이 스크립트와 고정 패키지를 함께 검토한다.
 
 입력 8개를 각각 변경한 경우 모두 도구 검사 전에 차단했다. 스크립트 누락과 패키지 버전 혼합도 거부했다. 타입 검사, 단위 시험 279개, 린트와 Release 빌드가 통과했다. iOS 26.3.1의 일회용 iPhone 17에서 `testStorySurvivesRelaunch`가 통과했다. 합성 이야기의 저장·복구를 확인했다. 실제 연락처·캘린더 권한, 개인 메일, 실기기 카메라와 Android는 검증하지 않았다. 과거 승인이나 증빙은 새 정책으로 옮기지 않는다.
+
+## 네이티브 공유 검토 · 2026-12-20
+
+[Walking Story](https://github.com/yeo-jin-kim/walking-story/commit/7969f0f3dbf7ced5cd75c1cbb29268a0ff46a67d)는 `165b848` 이후 `htmlparser2`, 그 하위의 `entities`, `postal-mime`과 `mobile/scripts/patch-mail.cjs`를 제거했다. 나머지 의존성 항목은 모두 일치한다. 설치 시 기존 JSI 패치만 실행한다. 플랫폼 시작 스크립트가 바뀌었지만 검증은 계속 고정한 검증 도구를 사용한다.
+
+계약과 비활성 예제는 입력 19개를 요구한다. 기존 경로 7개를 유지하면서 패키지 해시를 갱신하고 `mobile/app.json`, `mobile/plugins/withWalkingShare.cjs`와 `mobile/modules/walking-share` 아래 파일 10개를 추가했다. Android 파일은 변경 여부만 검사한다. 새 리비전을 검토할 때 모듈 파일 목록을 확인한다. 이전 계획과 증빙은 원래 정책과 함께 보존한다.
+
+빌드는 앱 실행 파일, `main.jsbundle`, `PlugIns/WalkingStoryShare.appex/WalkingStoryShare`와 `PlugIns/WalkingStoryShare.appex/Info.plist`의 해시를 기록해야 한다. [검증기](../tools/validation.py)는 누락되거나 형식이 잘못된 항목을 거부한다. [회귀 시험](../tests/test_validation.py)은 각 보호 입력과 공유 확장 항목 두 개를 검사한다. 생성된 앱과 공유 확장은 같은 수신함 접근 그룹을 선언했다.
+
+타입 검사, 단위 시험 288개, 린트 및 Release 빌드가 통과했다. iOS 26.3.1의 일회용 iPhone 17에서 `testStorySurvivesRelaunch`가 통과했다. 합성 이야기의 저장·복구와 공유 확장 포함 여부를 확인했다. 공유 시트, 서명된 앱과 확장 간 키체인 전달, 실제 PDF 추출, 동영상 내보내기와 Android는 시험하지 않았다. 등록은 읽기 전용이며 작업 실행, 서비스 또는 배포 권한은 부여하지 않는다.
